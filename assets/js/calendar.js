@@ -20,6 +20,8 @@
   var today = new Date();
   var view = { y: today.getFullYear(), m: today.getMonth() };
   var memo = { el: null, bookId: null, pinned: false, anchor: null, hideTimer: null, showTimer: null, insideDown: false };
+  var swipe = { x: 0, y: 0, active: false, axis: null };
+  var memoClosedAt = 0;   /* 메모지가 닫힌 직후의 같은 터치(pointerdown→touchstart)는 스와이프로 보지 않음 */
 
   /* ------------------------------------------------------------
    * 날짜 도우미
@@ -218,7 +220,7 @@
   function hideMemo() {
     clearTimeout(memo.hideTimer);
     clearTimeout(memo.showTimer);
-    if (memo.el) { memo.el.remove(); memo.el = null; }
+    if (memo.el) { memo.el.remove(); memo.el = null; memoClosedAt = Date.now(); }
     memo.bookId = null; memo.pinned = false; memo.anchor = null;
     setActive(null);
   }
@@ -296,7 +298,7 @@
       UI.coverHTML(book, 'cover--cal-mini') + '</button>';
   }
 
-  function render() {
+  function render(slideDir) {
     hideMemo();
 
     var y = view.y, m = view.m;
@@ -477,6 +479,18 @@
 
     els.weeks.innerHTML = html;
     bindTriggers();
+    if (slideDir) animateWeeks(slideDir);
+  }
+
+  /* 스와이프로 달을 넘길 때 살짝 미끄러지듯 들어오는 180ms 전환 */
+  function animateWeeks(dir) {
+    if (!els.weeks) return;
+    var cls = dir === 'next' ? 'is-slide-next' : 'is-slide-prev';
+    els.weeks.classList.remove('is-slide-next', 'is-slide-prev');
+    void els.weeks.offsetWidth;
+    els.weeks.classList.add(cls);
+    clearTimeout(animateWeeks.timer);
+    animateWeeks.timer = setTimeout(function () { els.weeks.classList.remove(cls); }, 220);
   }
 
   /* ------------------------------------------------------------
@@ -512,11 +526,52 @@
     });
   }
 
-  function shiftMonth(delta) {
+  function shiftMonth(delta, slideDir) {
     var idx = view.y * 12 + view.m + delta;
     view.y = Math.floor(idx / 12);
     view.m = ((idx % 12) + 12) % 12;
-    render();
+    render(slideDir || null);
+  }
+
+  /* ------------------------------------------------------------
+   * 좌우 스와이프 — 왼쪽으로 밀면 다음 달, 오른쪽으로 밀면 이전 달
+   *   터치 전용 · 수평 50px 이상 && 수평 거리 ≥ 수직 거리 × 1.5
+   *   세로 스크롤은 touch-action: pan-y 로 그대로 두고, 메모지가 열려 있으면 무시
+   * ------------------------------------------------------------ */
+  function bindSwipe(card) {
+    if (!card) return;
+    card.addEventListener('touchstart', function (e) {
+      /* 메모지가 열려 있거나, 이 터치의 pointerdown으로 방금 닫혔으면 스와이프 무시 */
+      if (memo.el || Date.now() - memoClosedAt < 150 || !e.touches || e.touches.length !== 1) { swipe.active = false; return; }
+      var t = e.touches[0];
+      swipe.x = t.clientX; swipe.y = t.clientY;
+      swipe.active = true; swipe.axis = null;
+    }, { passive: true });
+
+    card.addEventListener('touchmove', function (e) {
+      if (!swipe.active) return;
+      if (memo.el || !e.touches || e.touches.length !== 1) { swipe.active = false; return; }
+      if (swipe.axis === null) {
+        var t = e.touches[0];
+        var ax = Math.abs(t.clientX - swipe.x), ay = Math.abs(t.clientY - swipe.y);
+        if (ax > 10 || ay > 10) swipe.axis = ax > ay ? 'x' : 'y';
+      }
+    }, { passive: true });
+
+    card.addEventListener('touchend', function (e) {
+      if (!swipe.active) return;
+      swipe.active = false;
+      if (memo.el) return;
+      var t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      var dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+      if (swipe.axis === 'y') return;
+      if (Math.abs(dx) < 50) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      shiftMonth(dx < 0 ? 1 : -1, dx < 0 ? 'next' : 'prev');
+    }, { passive: true });
+
+    card.addEventListener('touchcancel', function () { swipe.active = false; swipe.axis = null; }, { passive: true });
   }
 
   function init() {
@@ -526,6 +581,8 @@
     els.weeks = document.getElementById('calWeeks');
     els.legend = document.getElementById('calLegend');
     if (!els.weeks) return;
+
+    bindSwipe(document.querySelector('.cal-card'));
 
     document.getElementById('prevMonth').addEventListener('click', function () { shiftMonth(-1); });
     document.getElementById('nextMonth').addEventListener('click', function () { shiftMonth(1); });

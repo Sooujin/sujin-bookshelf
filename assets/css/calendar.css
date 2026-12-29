@@ -61,6 +61,7 @@
   border-bottom: 1px solid var(--line);
   border-radius: 0;
   overflow: hidden;
+  touch-action: pan-y;
 }
 .cal-dow {
   display: grid;
@@ -82,6 +83,17 @@
 .cal-dow .dow--sat { color: var(--ink-3); }
 
 .cal-weeks { position: relative; }
+/* 좌우 스와이프로 달을 넘길 때 180ms 슬라이드·페이드 */
+.cal-weeks.is-slide-next { animation: calSlideNext 180ms ease-out; }
+.cal-weeks.is-slide-prev { animation: calSlidePrev 180ms ease-out; }
+@keyframes calSlideNext {
+  from { opacity: 0; transform: translateX(22px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes calSlidePrev {
+  from { opacity: 0; transform: translateX(-22px); }
+  to { opacity: 1; transform: none; }
+}
 .cal-week {
   position: relative;
   display: grid;

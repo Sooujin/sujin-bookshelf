@@ -34,6 +34,9 @@
     { key: 'author',     label: '작가',   desc: '올해 나를 가장 크게 흔든 작가',      field: 'bookId' }
   ];
 
+  /* 인생작 연도별 최대 권수 */
+  var FAVORITE_LIMIT_PER_YEAR = 3;
+
   /* 비문학으로 분류할 장르 키워드 (나머지는 문학으로 봅니다) */
   var NONFICTION_WORDS = ['인문', '비문학', '철학', '역사', '과학', '사회', '경제', '경영', '자기계발', '심리', '종교', '예술', '기술', '건강', '교육', '실용'];
 
@@ -342,7 +345,7 @@
       var count = store.getState().books.filter(function (b) {
         return b.id !== ignoreId && b.status === 'finished' && b.favorite && yearOfBook(b) === y;
       }).length;
-      return count >= 2;
+      return count >= FAVORITE_LIMIT_PER_YEAR;
     },
     addBook: function (data) {
       var snapshot = JSON.stringify(state);

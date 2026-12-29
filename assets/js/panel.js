@@ -169,7 +169,7 @@
           e.stopPropagation();
           var res = Store.toggleFavorite(id);
           if (!res.ok) {
-            if (res.reason === 'limit') UI.toast('인생작은 연도별 2권까지예요. 먼저 다른 책의 인생작 표시를 해제해 주세요.');
+            if (res.reason === 'limit') UI.toast('인생작은 연도별 3권까지예요. 먼저 다른 책의 인생작 표시를 해제해 주세요.');
             else UI.toast('완독한 책만 인생작으로 고를 수 있어요.');
           } else {
             UI.toast(res.favorite ? '인생작으로 표시했어요.' : '인생작 표시를 해제했어요.');

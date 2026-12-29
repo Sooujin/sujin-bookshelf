@@ -15,7 +15,7 @@
     },
     {
       key: 'shelf', file: 'shelf.html', icon: 'shelf', en: 'Shelf', title: '연간 · 전체 책장',
-      desc: '퓨어 화이트 책장 위 깊은 단행본 색의 책등. 인생작 2권은 표지로 세우고, 옆에 그 해의 목록이 함께 놓입니다.',
+      desc: '퓨어 화이트 책장 위 깊은 단행본 색의 책등. 인생작 3권은 표지로 세우고, 옆에 그 해의 목록이 함께 놓입니다.',
       points: ['연도별 책장 · 인생작 표지 토글', '책등을 누르면 한줄평 팝오버', '4:5 SNS 책장 이미지 저장']
     },
     {
@@ -26,7 +26,7 @@
     {
       key: 'calendar', file: 'calendar.html', icon: 'calendar', en: 'Calendar', title: '독서 캘린더',
       desc: '책을 읽은 기간을 단행본 색의 슬림 바처럼 달력 위에 올립니다.',
-      points: ['시작일 ~ 완독일 바 표시', '바에 마우스를 올리면 책 카드', '월 이동 · 오늘로 돌아오기']
+      points: ['시작일 ~ 완독일 바 표시', '바에 마우스를 올리면 책 카드', '월 이동 · 좌우 스와이프 · 오늘']
     },
     {
       key: 'award', file: 'award.html', icon: 'award', en: 'Awards', title: '연간 독서 어워드',
@@ -248,7 +248,7 @@
         e.stopPropagation();
         var res = Store.toggleFavorite(id);
         if (!res.ok) {
-          if (res.reason === 'limit') UI.toast('인생작은 연도별 2권까지예요. 먼저 다른 책의 인생작 표시를 해제해 주세요.');
+          if (res.reason === 'limit') UI.toast('인생작은 연도별 3권까지예요. 먼저 다른 책의 인생작 표시를 해제해 주세요.');
         } else UI.toast(res.favorite ? '인생작으로 표시했어요.' : '인생작 표시를 해제했어요.');
         return;
       }

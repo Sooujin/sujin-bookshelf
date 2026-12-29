@@ -99,12 +99,20 @@
     Store.getShelfYears().forEach(function (y) { list = list.concat(finishedByYear(books, y)); });
     return list.sort(chronoCompare);
   }
-  /* 전체 탭에서 정면 표지로 설 인생작: 연도마다 최대 2권 규칙 그대로 — 그 해에서 먼저 읽은 인생작 2권까지 */
+  /* 한 해의 인생작 표지 id: 연도마다 최대 3권 규칙 그대로 — 그 해에서 먼저 읽은 인생작 3권까지 */
+  function favIdsOfList(list, facesOn) {
+    var ids = {};
+    if (!facesOn) return ids;
+    list.filter(function (b) { return b.favorite; }).slice(0, 3).forEach(function (b) { ids[b.id] = 1; });
+    return ids;
+  }
+  /* 전체 탭에서 정면 표지로 설 인생작 */
   function favFaceIds(books, facesOn) {
     var ids = {};
     if (!facesOn) return ids;
     Store.getShelfYears().forEach(function (y) {
-      finishedByYear(books, y).filter(function (b) { return b.favorite; }).slice(0, 2).forEach(function (b) { ids[b.id] = 1; });
+      var yIds = favIdsOfList(finishedByYear(books, y), true);
+      Object.keys(yIds).forEach(function (k) { ids[k] = 1; });
     });
     return ids;
   }
@@ -418,19 +426,18 @@
     '</section>';
   }
 
+  /* 연도 탭: 그 해의 책을 읽은 순서대로(오래된 책 → 최근 책) — 인생작은 제 읽은 자리 그대로 표지로 서고 나머지는 책등 */
   function sectionHTML(year, books, seq, m, avail) {
     var list = finishedByYear(books, year);
-    var favs = state.faces ? list.filter(function (b) { return b.favorite; }).slice(0, 2) : [];
-    var favIds = {};
-    favs.forEach(function (b) { favIds[b.id] = 1; });
-    var spines = list.filter(function (b) { return !favIds[b.id]; });
+    var favIds = favIdsOfList(list, state.faces);
 
-    var items = [];
-    favs.forEach(function (b) {
-      var fs = faceItemSize(b, m);
-      items.push({ type: 'face', book: b, w: fs.w, coverW: fs.coverW });
+    var items = list.map(function (b, i) {
+      if (favIds[b.id]) {
+        var fs = faceItemSize(b, m);
+        return { type: 'face', book: b, w: fs.w, coverW: fs.coverW };
+      }
+      return spineItem(b, i + 1);
     });
-    spines.forEach(function (b) { items.push(spineItem(b, list.indexOf(b) + 1)); });
 
     return sectionShellHTML(String(year), list, items, seq, m, avail, {
       dataYear: year,
@@ -827,14 +834,13 @@
         } else {
           years.forEach(function (y) {
             var list = finishedByYear(books, y);
-            var favs = showFaces ? list.filter(function (b) { return b.favorite; }).slice(0, 2) : [];
-            var favIds = {};
-            favs.forEach(function (b) { favIds[b.id] = 1; });
-            var spines = list.filter(function (b) { return !favIds[b.id]; });
-            var items = [];
-            favs.forEach(function (b) { items.push(canvasFaceItem(b, dims)); });
-            spines.forEach(function (b) { items.push(canvasSpineItem(b, list.indexOf(b) + 1, s)); });
-            pushBlock(y, list, favs, favs.length, items);
+            /* 연도 탭도 읽은 순서대로 — 인생작은 제 읽은 자리에서 표지로(최대 3권) */
+            var favIds = favIdsOfList(list, showFaces);
+            var favs = list.filter(function (b) { return favIds[b.id]; });
+            var items = list.map(function (b, idx) {
+              return favIds[b.id] ? canvasFaceItem(b, dims) : canvasSpineItem(b, idx + 1, s);
+            });
+            pushBlock(y, list, favs, list.filter(function (b) { return b.favorite; }).length, items);
           });
         }
         if (blocks.length) total -= dims.blockGap;

@@ -290,7 +290,7 @@
         var finished = draft.status === 'finished';
         favInput.disabled = !finished;
         q('#bfFavWrap').classList.toggle('is-disabled', !finished);
-        q('#bfFavHint').textContent = finished ? '연도별 최대 2권이 책장에 표지로 서요' : '완독한 책만 인생작으로 고를 수 있어요';
+        q('#bfFavHint').textContent = finished ? '연도별 최대 3권이 책장에 표지로 서요' : '완독한 책만 인생작으로 고를 수 있어요';
         if (!finished) { favInput.checked = false; }
       }
       statusWrap.addEventListener('click', function (e) {
@@ -721,7 +721,7 @@
           favorite: favorite
         };
         if (favorite && Store.isFavoriteLimitReached(payload, existing ? existing.id : null)) {
-          var fe = q('#bfFavErr'); fe.textContent = '인생작은 연도별 2권까지예요. 먼저 다른 책의 인생작 표시를 해제해 주세요.'; fe.hidden = false;
+          var fe = q('#bfFavErr'); fe.textContent = '인생작은 연도별 3권까지예요. 먼저 다른 책의 인생작 표시를 해제해 주세요.'; fe.hidden = false;
           favInput.focus();
           return;
         }
