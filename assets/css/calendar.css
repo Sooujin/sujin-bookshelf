@@ -87,6 +87,7 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   min-height: 96px;
+  container-type: inline-size;
 }
 .cal-week + .cal-week { border-top: 1px solid var(--line); }
 .cal-day {
@@ -151,15 +152,20 @@ html[data-theme="dark"] .tape.is-active { opacity: 0.92; }
 
 /* ---------- 완독일 미니 책 표지 ---------- */
 .cal-covers {
+  /* 칸 폭(1주 폭의 1/7) 기준 — 1권은 칸의 60%(최소 42px), 여러 권이면 칸을 나눠 씀 */
+  --cal-cover-w: max(42px, calc(100cqw / 7 * 0.60));
+  --cal-cover-h: calc(var(--cal-cover-w) * 1.42105);
   position: absolute;
   left: 3px; right: 3px; bottom: 10px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 2px;
+  gap: 4px;
   z-index: 3;
   pointer-events: none;
 }
+.cal-covers:has(> .cal-cover:nth-child(2)) { --cal-cover-w: calc((100cqw / 7 - 10px) / 2); }
+.cal-covers:has(> .cal-cover:nth-child(3)) { --cal-cover-w: calc((100cqw / 7 - 14px) / 3); }
 .cal-cover {
   position: relative;
   flex: none;
@@ -180,8 +186,14 @@ html[data-theme="dark"] .tape.is-active { opacity: 0.92; }
 }
 .cal-cover:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 2px; }
 
-/* 미니 표지 크기 (공통 .cover 를 달력용으로 조정) */
-.cover--cal-mini { width: 38px; height: 54px; --cw: 38px; --ch: 54px; font-size: 6.2px; }
+/* 미니 표지 크기 (공통 .cover 를 달력용으로 조정) — 칸 폭에 비례 */
+.cover--cal-mini {
+  width: var(--cal-cover-w, 38px);
+  height: var(--cal-cover-h, 54px);
+  --cw: var(--cal-cover-w, 38px);
+  --ch: var(--cal-cover-h, 54px);
+  font-size: calc(var(--cal-cover-w, 38px) * 0.163);
+}
 .cover--cal-mini::after { display: none; }
 .cover--cal-mini .cover-txt { padding: 9% 7% 7% 22%; }
 .cover--cal-mini .cover-title { -webkit-line-clamp: 3; line-clamp: 3; }
@@ -427,7 +439,8 @@ html.is-embed .cal-foot { margin-top: 10px; }
   .cal-day { padding: 6px 3px 0; }
   .cal-day-num { min-width: 19px; height: 19px; font-size: 10px; padding: 0 1px; }
   .cal-covers { left: 0; right: 0; bottom: 6px; gap: 1px; }
-  .cover--cal-mini { width: 24px; height: 34px; --cw: 24px; --ch: 34px; font-size: 4.4px; }
+  .cal-covers:has(> .cal-cover:nth-child(2)) { --cal-cover-w: calc((100cqw / 7 - 1px) / 2); }
+  .cal-covers:has(> .cal-cover:nth-child(3)) { --cal-cover-w: calc((100cqw / 7 - 2px) / 3); }
   .cover--cal-mini .cover-txt { padding: 8% 6% 6% 20%; }
   .cal-summary { font-size: 10px; }
 

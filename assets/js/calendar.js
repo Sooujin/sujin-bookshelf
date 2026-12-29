@@ -352,7 +352,17 @@
     var tapeTop0 = narrow ? 30 : 38;
     var laneStep = narrow ? 13 : 14;
     var baseH = narrow ? 80 : 100;
-    var coverZone = narrow ? 43 : 64;
+    /* 미니 표지 크기 — calendar.css(.cal-covers 의 --cal-cover-w)와 같은 규칙 */
+    var cellW = (els.weeks.clientWidth || 984) / 7;
+    var coverGap = narrow ? 1 : 4;
+    var coverSide = narrow ? 0 : 3;
+    var coverBottom = narrow ? 6 : 10;
+    var coverTopMin = narrow ? 28 : 33;
+    var COVER_RATIO = 54 / 38;
+    function coverHFor(count) {
+      var w = count <= 1 ? Math.max(42, cellW * 0.60) : (cellW - coverSide * 2 - coverGap * (count - 1)) / count;
+      return w * COVER_RATIO;
+    }
     var html = '';
 
     for (var w = 0; w < weeksCount; w++) {
@@ -362,6 +372,7 @@
       var weekEnd = isoOfDate(weekEndDate);
 
       var cells = '';
+      var maxCoverH = 0;
       for (var d = 0; d < 7; d++) {
         var cellDate = new Date(y, m, 1 - firstDow + w * 7 + d);
         var inMonth = cellDate.getMonth() === m;
@@ -371,6 +382,10 @@
         } else {
           var cls = 'cal-day' + (d === 5 ? ' is-sat' : '') + (d === 6 ? ' is-sun' : '') + (cellISO === todayISO ? ' is-today' : '');
           var cvs = coversByDate[cellISO];
+          if (cvs) {
+            var ch = coverHFor(cvs.length);
+            if (ch > maxCoverH) maxCoverH = ch;
+          }
           cells += '<div class="' + cls + '" role="gridcell">' +
             '<span class="cal-day-num">' + cellDate.getDate() + '</span>' +
             (cvs ? '<div class="cal-covers">' + cvs.join('') + '</div>' : '') +
@@ -404,7 +419,15 @@
         s.lane = lane;
       });
       var laneCount = lanesEnd.length;
-      var weekH = Math.max(baseH, tapeTop0 + laneCount * laneStep + coverZone + (laneCount ? 6 : 0));
+      var tapeBottom = laneCount ? tapeTop0 + (laneCount - 1) * laneStep + 7 : 0;
+      var weekH = laneCount ? Math.max(baseH, tapeBottom + 6) : baseH;
+      if (maxCoverH) {
+        /* 커진 표지 윗부분 뒤로 마지막 테이프 줄이 살짝 지나가도록 겹침 */
+        var coverTop = laneCount ? Math.max(coverTopMin, tapeBottom - Math.min(maxCoverH * 0.14, 18)) : coverTopMin;
+        var coverNeed = coverTop + maxCoverH + coverBottom;
+        if (coverNeed > weekH) weekH = coverNeed;
+      }
+      weekH = Math.ceil(weekH);
 
       var tapes = segs.map(function (s) {
         var b = s.book;
