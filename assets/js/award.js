@@ -334,7 +334,7 @@
 
       ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       ctx.fillStyle = '#111111'; ctx.font = UI.canvasFont('display', 600, 24);
-      ctx.fillText('수진님의 인생책장', M + 44, 93);
+      ctx.fillText(UI.ellipsize(ctx, UI.getShelfTitle(), caseW - 44 - 170), M + 44, 93);
 
       var now = new Date();
       ctx.textAlign = 'right'; ctx.fillStyle = '#9A9A96'; ctx.font = UI.canvasFont('ui', 400, 13);
@@ -487,7 +487,7 @@
       ctx.fillStyle = '#686866'; ctx.font = UI.canvasFont('ui', 400, 14);
       ctx.fillText('한 해 동안 ' + finishedCount + '권의 책을 만났어요  ·  ' + now.getFullYear() + '. ' + (now.getMonth() + 1) + '. ' + now.getDate() + ' 기록', M, 1298);
       ctx.textAlign = 'right'; ctx.fillStyle = '#9A9A96'; ctx.font = UI.canvasFont('ui', 500, 10.5);
-      drawSpaced(ctx, '수진님의 인생책장', W - M, 1296, 1.6, 'right');
+      drawSpaced(ctx, UI.ellipsize(ctx, UI.getShelfTitle(), 400), W - M, 1296, 1.6, 'right');
 
       return canvas;
     });
@@ -500,7 +500,7 @@
     renderAwardImage(year).then(function (canvas) {
       els.saveBtn.disabled = false;
       if (!canvas) return;
-      UI.previewImage(canvas, '수진님의-인생책장_' + year + '_독서어워드_4x5.png', {
+      UI.previewImage(canvas, UI.getShelfTitle().replace(/\s+/g, '-') + '_' + year + '_독서어워드_4x5.png', {
         title: year + ' 독서 어워드 4:5 카드가 완성됐어요',
         alt: year + ' 독서 어워드 4:5 이미지'
       });

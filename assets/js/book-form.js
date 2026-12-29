@@ -4,6 +4,9 @@
  *   const book = await BookshelfUI.openBookForm({ bookId: 'b1' })
  *   const book = await BookshelfUI.openBookForm({ defaults: { status: 'planned' } })
  *   → 저장한 책 객체, 삭제했으면 'deleted', 취소하면 null
+ *
+ * 표지·책등 사진은 직접 업로드(Canvas 리사이즈·압축 data URL)하거나 주소로 넣을 수 있어요.
+ * 책등 사진은 양쪽 흰 여백을 자동 감지해 잘라내고(spineTrim 0~35%), 슬라이더로 미세 조정합니다.
  */
 (function () {
   'use strict';
@@ -23,6 +26,32 @@
   UI.BOOK_PALETTE = PALETTE;
   UI.BOOK_GENRES = GENRES;
 
+  function isDataImageUrl(u) { return /^data:image\//i.test(String(u || '').trim()); }
+  function dataUrlBytes(u) {
+    var i = String(u || '').indexOf(',');
+    return i < 0 ? 0 : Math.round((u.length - i - 1) * 3 / 4);
+  }
+  function fmtBytes(b) {
+    if (!(b >= 0)) return '';
+    return b >= 1024 ? Math.round(b / 1024) + 'KB' : b + 'B';
+  }
+  function fmtPct(n) {
+    n = Math.round(Number(n) * 10) / 10;
+    return (Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1)) + '%';
+  }
+  function dataMetaText(url, meta) {
+    var bytes = meta && meta.bytes ? meta.bytes : dataUrlBytes(url);
+    if (meta && meta.w && meta.h) return meta.w + '×' + meta.h + ' · ' + fmtBytes(bytes);
+    return fmtBytes(bytes);
+  }
+  function uploadErrorMsg(err) {
+    var code = err && err.message;
+    if (code === 'not-image') return '이미지 파일만 올릴 수 있어요. (JPG · PNG · WebP)';
+    if (code === 'too-large') return '사진 파일이 너무 커요. 25MB 이하 사진을 골라 주세요.';
+    if (code === 'no-file') return '고른 사진이 없어요.';
+    return '사진을 불러오지 못했어요. 다른 파일로 다시 시도해 주세요.';
+  }
+
   UI.openBookForm = function (opts) {
     opts = opts || {};
     var Store = window.BookshelfStore;
@@ -35,6 +64,7 @@
       color: defaults.color || randomPalette(),
       coverUrl: '',
       spineUrl: '',
+      spineTrim: 0,
       pages: '',
       genre: defaults.genre || '',
       status: defaults.status || 'planned',
@@ -44,6 +74,7 @@
       review: '',
       favorite: false
     };
+    draft.spineTrim = UI.normSpineTrim(draft.spineTrim);
 
     return new Promise(function (resolve) {
       var settled = false;
@@ -108,11 +139,43 @@
                 '<label class="color-custom" title="직접 색 고르기"><input type="color" id="bfColor" value="' + UI.Color.norm(draft.color) + '" aria-label="직접 색 고르기"><span>직접 고르기</span></label>' +
               '</div></div>' +
             '<div class="field span-2"><label for="bfCover">표지 이미지 주소 <span class="opt">(선택)</span></label>' +
-              '<input class="input" id="bfCover" name="coverUrl" type="url" placeholder="https://… 이미지 주소를 넣으면 표지로 보여요" value="' + UI.escapeAttr(draft.coverUrl) + '">' +
+              '<div class="media-ctl">' +
+                '<input class="input" id="bfCover" name="coverUrl" type="text" inputmode="url" placeholder="https://… 이미지 주소를 넣거나 사진을 올려 보세요" value="' + UI.escapeAttr(draft.coverUrl) + '">' +
+                '<span class="media-badge" id="bfCoverBadge" hidden>' + UI.icon('image', 14) + '<span class="media-badge-txt">업로드된 사진 사용 중</span><small id="bfCoverMeta"></small></span>' +
+                '<div class="media-btns">' +
+                  '<button type="button" class="btn btn-sm" id="bfCoverUpload"></button>' +
+                  '<button type="button" class="btn btn-sm media-del" id="bfCoverClear" hidden>삭제</button>' +
+                '</div>' +
+                '<input type="file" id="bfCoverFile" accept="image/*" hidden>' +
+              '</div>' +
               '<div class="color-suggest" id="bfColorSuggest" hidden></div></div>' +
             '<div class="field span-2"><label for="bfSpine">책등 이미지 주소 <span class="opt">(선택)</span></label>' +
-              '<input class="input" id="bfSpine" name="spineUrl" type="url" placeholder="https://… 세로 책등에 사진을 그대로 깔고 싶을 때" value="' + UI.escapeAttr(draft.spineUrl || '') + '">' +
-              '<div class="field-hint">비워 두면 제목·작가·장르로 만든 타이포 책등이 보여요. 주소를 넣으면 사진의 가로:세로 비율 그대로 책등 폭이 맞춰져 잘림 없이 꽂혀요.</div></div>' +
+              '<div class="media-ctl">' +
+                '<input class="input" id="bfSpine" name="spineUrl" type="text" inputmode="url" placeholder="https://… 세로 책등에 사진을 깔거나 사진을 올려 보세요" value="' + UI.escapeAttr(draft.spineUrl || '') + '">' +
+                '<span class="media-badge" id="bfSpineBadge" hidden>' + UI.icon('image', 14) + '<span class="media-badge-txt">업로드된 사진 사용 중</span><small id="bfSpineMeta"></small></span>' +
+                '<div class="media-btns">' +
+                  '<button type="button" class="btn btn-sm" id="bfSpineUpload"></button>' +
+                  '<button type="button" class="btn btn-sm media-del" id="bfSpineClear" hidden>삭제</button>' +
+                '</div>' +
+                '<input type="file" id="bfSpineFile" accept="image/*" hidden>' +
+              '</div>' +
+              '<div class="field-hint">비워 두면 제목·작가·장르로 만든 타이포 책등이 보여요. 주소를 넣거나 사진을 올리면 원본 비율 그대로 책등 폭이 맞춰지고, 양쪽 흰 여백은 자동으로 잘라내요.</div>' +
+              '<div class="spine-edit" id="bfSpineEdit">' +
+                '<div class="spine-preview-box">' +
+                  '<div class="spine-preview-stage" id="bfSpinePreview" aria-hidden="true"></div>' +
+                  '<div class="spine-preview-cap">책등 미리보기</div>' +
+                '</div>' +
+                '<div class="spine-trim" id="bfSpineTrimWrap" hidden>' +
+                  '<div class="spine-trim-head">' +
+                    '<label for="bfSpineTrim">양쪽 여백 자르기</label>' +
+                    '<output class="spine-trim-val" id="bfSpineTrimVal" for="bfSpineTrim">0%</output>' +
+                    '<button type="button" class="spine-orig" id="bfSpineOriginal" aria-pressed="false" title="켜면 원본 그대로, 다시 누르면 자른 상태로 돌아가요">원본 그대로 쓰기</button>' +
+                  '</div>' +
+                  '<input type="range" class="range" id="bfSpineTrim" min="0" max="35" step="0.5" value="' + draft.spineTrim + '" aria-label="양쪽 여백 자르기 (%)">' +
+                  '<div class="spine-trim-scale" aria-hidden="true"><span>0%</span><span>35%</span></div>' +
+                  '<div class="spine-trim-hint" id="bfSpineTrimHint" hidden></div>' +
+                '</div>' +
+              '</div></div>' +
             '<div class="field span-2"><label class="check-line" id="bfFavWrap"><input type="checkbox" id="bfFav"' + (draft.favorite ? ' checked' : '') + (draft.status === 'finished' ? '' : ' disabled') + '>' +
               '<span class="check-box" aria-hidden="true">' + UI.icon('check', 12) + '</span>' +
               '<span class="check-txt"><span class="check-mark">' + UI.icon('bookmark', 14) + '</span> 인생작으로 표시</span>' +
@@ -171,7 +234,20 @@
       var colorTouched = false, suggestHex = null, colorTimer = null;
       var starEl = q('#bfStar'), starFill = q('#bfStarFill'), starHit = q('#bfStarHit'), starValue = q('#bfStarValue');
 
-      /* 별점 입력: 5칸 각각의 왼쪽 절반 = .5, 오른쪽 절반 = 1.0 */
+      /* ---------- 사진 업로드 컨트롤 참조 ---------- */
+      var coverBadge = q('#bfCoverBadge'), coverMeta = q('#bfCoverMeta'), coverUploadBtn = q('#bfCoverUpload'), coverClearBtn = q('#bfCoverClear'), coverFile = q('#bfCoverFile');
+      var spineBadge = q('#bfSpineBadge'), spineMeta = q('#bfSpineMeta'), spineUploadBtn = q('#bfSpineUpload'), spineClearBtn = q('#bfSpineClear'), spineFile = q('#bfSpineFile');
+      var spinePreviewStage = q('#bfSpinePreview'), trimWrap = q('#bfSpineTrimWrap'), trimRange = q('#bfSpineTrim');
+      var trimVal = q('#bfSpineTrimVal'), trimHint = q('#bfSpineTrimHint'), origBtn = q('#bfSpineOriginal');
+
+      var coverData = null, spineData = null;
+      var spineInfo = { state: 'idle', autoPct: 0 };
+      var spineTouched = !!existing;
+      var savedTrimBeforeOriginal = draft.spineTrim || 0;
+      var probeSeq = 0, spineProbeTimer = null;
+      var coverMode = '', spineMode = '';
+
+      /* ---------- 별점 ---------- */
       var hitHtml = '';
       for (var i = 0; i < 5; i++) hitHtml += '<button type="button" class="star-hit" data-star="' + i + '" tabindex="-1" aria-label="' + (i + 1) + '점"></button>';
       starHit.innerHTML = hitHtml;
@@ -200,7 +276,7 @@
       });
       q('#bfStarClear').addEventListener('click', function () { draft.rating = 0; syncRating(); });
 
-      /* 상태 */
+      /* ---------- 상태 ---------- */
       var statusWrap = q('#bfStatus');
       function syncStatus() {
         statusWrap.querySelectorAll('[data-status]').forEach(function (b) {
@@ -224,7 +300,7 @@
         updatePreview();
       });
 
-      /* 색 선택 */
+      /* ---------- 색 선택 ---------- */
       function renderSuggest() {
         if (!suggestHex) { colorSuggest.hidden = true; colorSuggest.innerHTML = ''; return; }
         var applied = UI.Color.norm(draft.color) === suggestHex;
@@ -260,7 +336,7 @@
       });
       colorInput.addEventListener('input', function () { draft.color = colorInput.value; colorTouched = true; syncColor(); });
 
-      /* 표지 이미지 주소에서 대표색을 뽑아 제안 (같은 출처/CORS 허용일 때만 · 실패하면 기존 색 유지) */
+      /* 표지 이미지(주소 또는 업로드한 data URL)에서 대표색을 뽑아 제안 */
       function tryExtractColor() {
         clearTimeout(colorTimer);
         var url = coverInput.value.trim();
@@ -284,6 +360,51 @@
         }, 450);
       }
 
+      /* ---------- 미리보기 (표지 + 책등) ---------- */
+      var spineRaf = null;
+      function scheduleSpinePreview() {
+        if (spineRaf) return;
+        if (typeof requestAnimationFrame === 'function') {
+          spineRaf = requestAnimationFrame(function () { spineRaf = null; renderSpinePreview(); });
+        } else {
+          renderSpinePreview();
+        }
+      }
+
+      function renderSpinePreview() {
+        if (!spinePreviewStage) return;
+        var url = spineInput.value.trim();
+        var h = 128;
+        var t = url ? UI.normSpineTrim(draft.spineTrim) : 0;
+        var previewBook = {
+          title: titleInput.value.trim() || '제목 없음',
+          author: authorInput.value.trim(),
+          genre: genreInput.value.trim(),
+          color: draft.color,
+          favorite: false,
+          spineUrl: url,
+          spineTrim: t
+        };
+        var w;
+        if (url) {
+          var r = UI.getSpineRatio(url);
+          var ratio = (r && r.ratio) ? r.ratio : 0.36;
+          var fit = UI.spineImgWidth(ratio, h, t);
+          w = fit ? fit.w : 44;
+        } else {
+          var dm = UI.spineDims(previewBook, h / 150);
+          w = dm.w; h = dm.h;
+        }
+        var c = UI.Color.norm(draft.color), ink = UI.Color.inkFor(c);
+        spinePreviewStage.innerHTML = '<span class="bf-spine' + (url ? ' has-img' : '') + '" style="--c:' + c + ';--c-ink:' + ink + ';--w:' + w + 'px;--h:' + h + 'px">' +
+          UI.spineInnerHTML(previewBook, { prefix: 'spine', w: w, h: h, no: 0, padTop: 22, padBottom: 22, max: 11, min: 6.5, ribbon: false }) +
+        '</span>';
+        spinePreviewStage.dataset.spineW = String(w);
+        spinePreviewStage.dataset.spineH = String(h);
+        spinePreviewStage.dataset.trim = String(t);
+        spinePreviewStage.dataset.hasImg = url ? '1' : '0';
+      }
+
       function updatePreview() {
         q('#bfPreview').innerHTML = UI.coverHTML({
           title: titleInput.value.trim() || '제목 없음',
@@ -291,12 +412,242 @@
           color: draft.color,
           coverUrl: coverInput.value.trim()
         }, 'cover--md');
+        scheduleSpinePreview();
       }
       titleInput.addEventListener('input', updatePreview);
       authorInput.addEventListener('input', updatePreview);
-      coverInput.addEventListener('input', updatePreview);
+      genreInput.addEventListener('input', updatePreview);
+      coverInput.addEventListener('input', function () { syncCoverUI(); updatePreview(); });
       coverInput.addEventListener('input', tryExtractColor);
       coverInput.addEventListener('change', tryExtractColor);
+
+      /* ---------- 표지 업로드 UI ---------- */
+      function syncCoverUI() {
+        var url = coverInput.value.trim();
+        var isData = isDataImageUrl(url);
+        coverInput.hidden = isData;
+        coverBadge.hidden = !isData;
+        var mode = (isData ? 'data' : 'url') + (url ? '1' : '0');
+        if (mode !== coverMode) {
+          coverMode = mode;
+          coverUploadBtn.innerHTML = UI.icon('image', 13) + '<span>' + (isData ? '사진 바꾸기' : '사진 업로드') + '</span>';
+          coverClearBtn.hidden = !url;
+        }
+        if (isData) {
+          var meta = dataMetaText(url, coverData);
+          if (coverMeta.textContent !== meta) coverMeta.textContent = meta;
+        }
+      }
+
+      function handleCoverFile(file) {
+        UI.processImageFile(file, { kind: 'cover', maxHeight: 640, quality: 0.82 }).then(function (res) {
+          coverInput.value = res.dataUrl;
+          coverData = { w: res.width, h: res.height, bytes: res.bytes };
+          syncCoverUI();
+          updatePreview();
+          tryExtractColor();
+        }).catch(function (err) {
+          UI.toast(uploadErrorMsg(err));
+        });
+      }
+      coverUploadBtn.addEventListener('click', function () { coverFile.click(); });
+      coverFile.addEventListener('change', function () {
+        var f = coverFile.files && coverFile.files[0];
+        coverFile.value = '';
+        if (f) handleCoverFile(f);
+      });
+      coverClearBtn.addEventListener('click', function () {
+        coverInput.value = '';
+        coverData = null;
+        clearTimeout(colorTimer);
+        suggestHex = null;
+        renderSuggest();
+        syncCoverUI();
+        updatePreview();
+      });
+
+      /* ---------- 책등 업로드 UI + 흰 여백 자르기 ---------- */
+      function syncSpineTrimUI() {
+        var url = spineInput.value.trim();
+        var hasImg = !!url;
+        var t = UI.normSpineTrim(draft.spineTrim);
+        trimRange.value = String(t);
+        trimRange.disabled = !hasImg;
+        trimVal.textContent = fmtPct(t);
+        var isOrig = hasImg && t === 0;
+        origBtn.classList.toggle('is-active', isOrig);
+        origBtn.setAttribute('aria-pressed', String(isOrig));
+        origBtn.disabled = !hasImg;
+        var hint = '';
+        if (hasImg) {
+          if (spineInfo.state === 'loading') hint = '사진에서 흰 여백을 살펴보는 중…';
+          else if (spineInfo.state === 'cors') hint = '외부 주소는 자동 여백 제거가 안 돼서, 아래 슬라이더로 양쪽을 잘라 쓰세요.';
+          else if (spineInfo.state === 'failed') hint = '이미지를 불러오지 못했어요. 주소를 확인해 주세요.';
+          else if (spineInfo.state === 'auto' || spineInfo.state === 'none') {
+            var auto = UI.normSpineTrim(spineInfo.autoPct);
+            if (auto > 0) {
+              if (t === 0) hint = '원본 그대로예요 — 양쪽 흰 여백이 그대로 보여요.';
+              else if (Math.abs(t - auto) <= 1) hint = '양쪽 흰 여백을 각 ' + fmtPct(t) + ' 자동으로 잘라냈어요.';
+              else if (t > auto) hint = '자동 감지 ' + fmtPct(auto) + '에서 양쪽 ' + fmtPct(t) + '로 더 잘랐어요.';
+              else hint = '자동 감지 ' + fmtPct(auto) + '에서 양쪽 ' + fmtPct(t) + '로 줄였어요.';
+            } else {
+              hint = t > 0 ? '양쪽을 ' + fmtPct(t) + ' 잘라냈어요.' : '양쪽에 잘라낼 흰 여백이 없어 원본 그대로 꽂혀요.';
+            }
+          } else if (spineInfo.state === 'idle') {
+            hint = t > 0 ? '양쪽을 ' + fmtPct(t) + ' 잘라냈어요.' : '';
+          }
+        }
+        trimHint.hidden = !hint;
+        trimHint.textContent = hint;
+        trimHint.dataset.state = spineInfo.state || 'idle';
+      }
+
+      function syncSpineUI() {
+        var url = spineInput.value.trim();
+        var isData = isDataImageUrl(url);
+        spineInput.hidden = isData;
+        spineBadge.hidden = !isData;
+        var mode = (isData ? 'data' : 'url') + (url ? '1' : '0');
+        if (mode !== spineMode) {
+          spineMode = mode;
+          spineUploadBtn.innerHTML = UI.icon('image', 13) + '<span>' + (isData ? '사진 바꾸기' : '사진 업로드') + '</span>';
+          spineClearBtn.hidden = !url;
+        }
+        if (isData) {
+          var meta = dataMetaText(url, spineData);
+          if (spineMeta.textContent !== meta) spineMeta.textContent = meta;
+        }
+        trimWrap.hidden = !url;
+        syncSpineTrimUI();
+      }
+
+      function probeSpine(url) {
+        var seq = ++probeSeq;
+        var u = String(url || '').trim();
+        if (!u) {
+          spineInfo = { state: 'idle', autoPct: 0 };
+          syncSpineTrimUI();
+          scheduleSpinePreview();
+          return;
+        }
+        spineInfo = { state: 'loading', autoPct: 0 };
+        syncSpineTrimUI();
+        UI.probeSpineTrim(u).then(function (res) {
+          if (seq !== probeSeq || spineInput.value.trim() !== u) return;
+          if (res.status === 'ok') {
+            var pct = res.trim ? UI.normSpineTrim(res.trim.pct) : 0;
+            spineInfo = { state: pct > 0 ? 'auto' : 'none', autoPct: pct };
+            if (!spineTouched) {
+              draft.spineTrim = pct;
+              if (pct > 0) savedTrimBeforeOriginal = pct;
+            }
+          } else if (res.status === 'cors') {
+            spineInfo = { state: 'cors', autoPct: 0 };
+          } else if (res.status === 'failed' || res.status === 'timeout') {
+            spineInfo = { state: 'failed', autoPct: 0 };
+          }
+          syncSpineUI();
+          scheduleSpinePreview();
+        });
+      }
+
+      function handleSpineFile(file) {
+        UI.processImageFile(file, { kind: 'spine', maxHeight: 640, quality: 0.85 }).then(function (res) {
+          spineInput.value = res.dataUrl;
+          spineData = { w: res.width, h: res.height, bytes: res.bytes };
+          UI.setSpineRatio(res.dataUrl, res.width, res.height);
+          var pct = res.trim ? UI.normSpineTrim(res.trim.pct) : 0;
+          draft.spineTrim = pct;
+          savedTrimBeforeOriginal = pct;
+          spineTouched = true;
+          probeSeq++;
+          spineInfo = { state: pct > 0 ? 'auto' : 'none', autoPct: pct };
+          syncSpineUI();
+          scheduleSpinePreview();
+        }).catch(function (err) {
+          UI.toast(uploadErrorMsg(err));
+        });
+      }
+      spineUploadBtn.addEventListener('click', function () { spineFile.click(); });
+      spineFile.addEventListener('change', function () {
+        var f = spineFile.files && spineFile.files[0];
+        spineFile.value = '';
+        if (f) handleSpineFile(f);
+      });
+      spineClearBtn.addEventListener('click', function () {
+        clearTimeout(spineProbeTimer);
+        probeSeq++;
+        spineInput.value = '';
+        spineData = null;
+        draft.spineTrim = 0;
+        savedTrimBeforeOriginal = 0;
+        spineInfo = { state: 'idle', autoPct: 0 };
+        spineTouched = false;
+        lastProbedSpineUrl = null;
+        syncSpineUI();
+        scheduleSpinePreview();
+      });
+
+      var lastProbedSpineUrl = null;
+      spineInput.addEventListener('input', function () {
+        var u = spineInput.value.trim();
+        spineTouched = false;
+        spineData = null;
+        draft.spineTrim = 0;
+        clearTimeout(spineProbeTimer);
+        if (!u) {
+          probeSeq++;
+          spineInfo = { state: 'idle', autoPct: 0 };
+          lastProbedSpineUrl = null;
+          syncSpineUI();
+          scheduleSpinePreview();
+          return;
+        }
+        if (u !== lastProbedSpineUrl) {
+          spineInfo = { state: 'loading', autoPct: 0 };
+          syncSpineUI();
+          scheduleSpinePreview();
+          /* 외부 주소도 비율만큼은 바로 읽어 미리보기 폭을 실제 비율로 */
+          UI.loadSpineRatio(u).then(function () {
+            if (spineInput.value.trim() !== u) return;
+            scheduleSpinePreview();
+          });
+          spineProbeTimer = setTimeout(function () {
+            if (spineInput.value.trim() !== u) return;
+            lastProbedSpineUrl = u;
+            probeSpine(u);
+          }, 550);
+        }
+      });
+
+      trimRange.addEventListener('input', function () {
+        var t = UI.normSpineTrim(parseFloat(trimRange.value));
+        draft.spineTrim = t;
+        spineTouched = true;
+        if (t > 0) savedTrimBeforeOriginal = t;
+        syncSpineTrimUI();
+        scheduleSpinePreview();
+      });
+
+      origBtn.addEventListener('click', function () {
+        if (!spineInput.value.trim()) return;
+        var cur = UI.normSpineTrim(draft.spineTrim);
+        spineTouched = true;
+        if (cur > 0) {
+          savedTrimBeforeOriginal = cur;
+          draft.spineTrim = 0;
+        } else {
+          var back = savedTrimBeforeOriginal > 0 ? savedTrimBeforeOriginal : UI.normSpineTrim(spineInfo.autoPct);
+          if (back > 0) {
+            draft.spineTrim = back;
+          } else {
+            UI.toast('자동으로 잘라낼 흰 여백이 없어요. 슬라이더로 직접 잘라 보세요.');
+            return;
+          }
+        }
+        syncSpineTrimUI();
+        scheduleSpinePreview();
+      });
 
       function clearErrors() {
         ['#bfTitleErr', '#bfDateErr', '#bfFavErr'].forEach(function (id) { var el = q(id); el.hidden = true; el.textContent = ''; });
@@ -319,6 +670,8 @@
           return;
         }
         var favorite = favInput.checked && draft.status === 'finished';
+        var coverUrlVal = coverInput.value.trim();
+        var spineUrlVal = spineInput.value.trim();
         var payload = {
           title: title,
           author: authorInput.value.trim(),
@@ -330,8 +683,9 @@
           rating: Number(draft.rating) || 0,
           review: reviewInput.value.trim(),
           color: UI.Color.norm(draft.color),
-          coverUrl: coverInput.value.trim(),
-          spineUrl: spineInput.value.trim(),
+          coverUrl: coverUrlVal,
+          spineUrl: spineUrlVal,
+          spineTrim: spineUrlVal ? UI.normSpineTrim(draft.spineTrim) : 0,
           favorite: favorite
         };
         if (favorite && Store.isFavoriteLimitReached(payload, existing ? existing.id : null)) {
@@ -340,22 +694,53 @@
           return;
         }
         var saved;
-        if (existing) {
-          saved = Store.updateBook(existing.id, payload);
-          UI.toast('『' + saved.title + '』 정보를 수정했어요.');
-        } else {
-          saved = Store.addBook(payload);
-          UI.toast('『' + saved.title + '』 을(를) 책장에 추가했어요.');
+        if (existing) saved = Store.updateBook(existing.id, payload);
+        else saved = Store.addBook(payload);
+        var sr = Store.lastSaveResult || { ok: true };
+        if (!saved || sr.ok === false) {
+          UI.toast(sr.quota ? '저장 공간이 부족해요. 오래된 사진이나 안 쓰는 책을 정리해 주세요' : '저장하지 못했어요. 잠시 후 다시 시도해 주세요.', 3800);
+          return;
         }
-        done(saved, handle);
+        if (existing) UI.toast('『' + saved.title + '』 정보를 수정했어요.');
+        else UI.toast('『' + saved.title + '』 을(를) 책장에 추가했어요.');
+        done(saved, modal);
       }
 
       q('#bfForm').addEventListener('submit', function (e) { e.preventDefault(); submit(modal); });
       titleInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(modal); } });
 
+      /* ---------- 열릴 때 초기 상태 ---------- */
       syncStatus();
       syncRating();
+      syncCoverUI();
+      syncSpineUI();
+      renderSpinePreview();
       updatePreview();
+
+      /* 이미 올라가 있는 사진(data URL) 메타·비율 채우기 + 기존 책등 주소 자동 감지 안내 */
+      (function hydrateFromExisting() {
+        var cu = coverInput.value.trim();
+        if (isDataImageUrl(cu)) {
+          coverData = { bytes: dataUrlBytes(cu) };
+          UI.loadImageFromSrc(cu).then(function (img) {
+            if (coverInput.value.trim() !== cu) return;
+            coverData = { w: img.naturalWidth, h: img.naturalHeight, bytes: dataUrlBytes(cu) };
+            syncCoverUI();
+          }).catch(function () {});
+        }
+        var su = spineInput.value.trim();
+        if (su) {
+          if (isDataImageUrl(su)) spineData = { bytes: dataUrlBytes(su) };
+          UI.loadSpineRatio(su).then(function (r) {
+            if (spineInput.value.trim() !== su) return;
+            if (r && r.w && r.h) { spineData = { w: r.w, h: r.h, bytes: dataUrlBytes(su) }; syncSpineUI(); }
+            scheduleSpinePreview();
+          });
+          lastProbedSpineUrl = su;
+          probeSpine(su);
+        }
+        if (isDataImageUrl(cu)) tryExtractColor();
+      })();
     });
   };
 })();

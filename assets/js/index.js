@@ -166,7 +166,7 @@
       if (b.spineUrl) {
         var r = UI.getSpineRatio(b.spineUrl);
         if (r && r.ratio) {
-          var fit = UI.spineImgWidth(r.ratio, dm.h);
+          var fit = UI.spineImgWidth(r.ratio, dm.h, b.spineTrim);
           if (fit) w = fit.w;
         }
       }

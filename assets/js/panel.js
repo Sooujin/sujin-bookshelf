@@ -291,6 +291,11 @@
     var palette = UI.BOOK_PALETTE || [];
     var color = palette.length ? palette[Math.floor(Math.random() * palette.length)].hex : '#3A3835';
     var b = Store.addBook({ title: title, status: 'planned', color: color });
+    if (!b) {
+      var sr = Store.lastSaveResult || {};
+      UI.toast(sr.quota ? '저장 공간이 부족해요. 오래된 사진이나 안 쓰는 책을 정리해 주세요' : '저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
     els.quickTitle.value = '';
     UI.toast('「' + b.title + '」을(를) 예정 칸에 추가했어요.');
     els.quickTitle.focus();

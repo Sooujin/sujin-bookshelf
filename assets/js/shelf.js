@@ -155,7 +155,7 @@
     if (b.spineUrl) {
       var r = UI.getSpineRatio(b.spineUrl);
       if (r && r.ratio) {
-        var fit = UI.spineImgWidth(r.ratio, dm.h);
+        var fit = UI.spineImgWidth(r.ratio, dm.h, b.spineTrim);
         if (fit) w = fit.w;
       }
     }
@@ -367,12 +367,15 @@
     var top = baselineY - h;
 
     if (spineImg) {
-      /* 실제 책등 사진: 상자 비율을 이미지 원본 비율에 맞춰 두었으므로 원본 그대로 그려요.
-         CSS와 같이 클로스 결·제본 곡률 광택·노이즈는 덮지 않고, 아주 얇은 가장자리 선만 추가 */
+      /* 실제 책등 사진: 상자 비율을 (spineTrim 만큼 잘라낸) 알맹이 비율에 맞춰 두었으므로
+         좌우 spineTrim% 를 잘라낸 알맹이만 그려요. CSS와 같이 클로스 결·제본 곡률 광택·노이즈는 덮지 않고,
+         아주 얇은 가장자리 선만 추가 */
       var iw = spineImg.naturalWidth || spineImg.width, ih = spineImg.naturalHeight || spineImg.height;
-      var ar = iw / ih, boxAr = w / h, sw, sh, sx, sy;
-      if (ar > boxAr) { sh = ih; sw = sh * boxAr; sx = (iw - sw) / 2; sy = 0; }
-      else { sw = iw; sh = sw / boxAr; sx = 0; sy = (ih - sh) / 2; }
+      var tr = UI.normSpineTrim(book.spineTrim) / 100;
+      var srcX = iw * tr, srcW = iw * (1 - 2 * tr);
+      var ar = srcW / ih, boxAr = w / h, sw, sh, sx, sy;
+      if (ar > boxAr) { sh = ih; sw = sh * boxAr; sx = srcX + (srcW - sw) / 2; sy = 0; }
+      else { sw = srcW; sh = sw / boxAr; sx = srcX; sy = (ih - sh) / 2; }
       ctx.save();
       ctx.beginPath(); ctx.rect(x, top, w, h); ctx.clip();
       try { ctx.drawImage(spineImg, sx, sy, sw, sh, x, top, w, h); } catch (e) {}
@@ -514,7 +517,7 @@
             /* 책등 사진은 HTML과 똑같이 원본 가로:세로 비율 × 높이로 폭을 맞춰 잘림 없이 */
             var si = b.spineUrl ? spineImages[b.id] : null;
             if (si && si.naturalWidth > 0 && si.naturalHeight > 0) {
-              var fit = UI.spineImgWidth(si.naturalWidth / si.naturalHeight, dm.h);
+              var fit = UI.spineImgWidth(si.naturalWidth / si.naturalHeight, dm.h, b.spineTrim);
               if (fit) w = fit.w;
             }
             items.push({ type: 'spine', book: b, w: w, h: dm.h, no: list.indexOf(b) + 1 });
@@ -597,7 +600,8 @@
       ctx.textAlign = 'left';
       ctx.fillStyle = '#111111';
       ctx.font = UI.canvasFont('display', 600, 24);
-      ctx.fillText('수진님의 인생책장', M + 44, 93);
+      var mastheadTitle = UI.getShelfTitle();
+      ctx.fillText(UI.ellipsize(ctx, mastheadTitle, caseW - 44 - 170), M + 44, 93);
 
       var now = new Date();
       ctx.textAlign = 'right';
@@ -712,7 +716,7 @@
       ctx.textAlign = 'right';
       ctx.fillStyle = '#9A9A96';
       ctx.font = UI.canvasFont('ui', 500, 11);
-      drawSpaced(ctx, '수진님의 인생책장', W - M, 1308, 1.6, 'right');
+      drawSpaced(ctx, UI.ellipsize(ctx, UI.getShelfTitle(), 400), W - M, 1308, 1.6, 'right');
 
       return canvas;
     });
@@ -725,8 +729,9 @@
     var filter = state.filter;
     saveBtn.disabled = true;
     renderShelfImage(books, filter, state.faces).then(function (canvas) {
-      var fname = '수진님의-인생책장_' + (filter === 'all' ? '전체' : filter) + '_4x5.png';
-      UI.previewImage(canvas, fname, { title: '4:5 책장 이미지가 완성됐어요', alt: '수진님의 인생책장 4:5 책장 이미지' });
+      var titleSlug = UI.getShelfTitle().replace(/\s+/g, '-');
+      var fname = titleSlug + '_' + (filter === 'all' ? '전체' : filter) + '_4x5.png';
+      UI.previewImage(canvas, fname, { title: '4:5 책장 이미지가 완성됐어요', alt: UI.getShelfTitle() + ' 4:5 책장 이미지' });
       saveBtn.disabled = false;
     }).catch(function (err) {
       console.error(err);

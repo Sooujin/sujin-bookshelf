@@ -37,7 +37,9 @@ python3 -m http.server 8000
 ### 공통 기능
 - **글꼴 테마 2종**: 세리프(Hahmlet / Gowun Batang, 기본) ↔ 고딕(Noto Sans KR) — 우측 상단 톱니(설정)
 - **화면 모드**: 라이트 / 다크 / 시스템 자동 — 설정 (선택은 `localStorage`에 저장)
-- **책 추가·수정 모달**: 제목 · 작가 · 장르 · 쪽수 · 상태 · 시작일/완독일 · 별점(0.5 단위) · 한줄평 · 표지 색(8색 팔레트/직접 선택) · 표지 이미지 URL(같은 출처/CORS 허용이면 **표지 대표색을 뽑아 자동 추천**) · 책등 이미지 URL(`spineUrl`, 선택) · 인생작 체크
+- **책 추가·수정 모달**: 제목 · 작가 · 장르 · 쪽수 · 상태 · 시작일/완독일 · 별점(0.5 단위) · 한줄평 · 표지 색(8색 팔레트/직접 선택) · 표지 이미지 URL/사진 업로드(같은 출처/CORS 허용이면 **표지 대표색을 뽑아 자동 추천**) · 책등 이미지 URL/사진 업로드(`spineUrl`, 선택 · **양쪽 흰 여백 자동 트리밍 + 슬라이더 `spineTrim` 0~35%**) · 책등 실제 비율 미리보기 · 인생작 체크
+- **책장 제목 바꾸기**: 설정(톱니) → `책장 제목` 입력(기본 `수진님의 인생책장`, `localStorage` 저장) — 헤더 브랜드 · `<title>` · 4:5 PNG(책장·어워드) 상단/하단 서명에 바로 반영
+- **사진 직접 업로드**: 표지·책등 사진을 파일로 골라 Canvas로 리사이즈·압축(최대 높이 640px, 투명 PNG는 WebP, 그 외 JPEG)해 `coverUrl`/`spineUrl`에 data URL로 저장 → 같은 출처라 대표색 추출·4:5 PNG 내보내기가 100% 동작. 저장 공간 부족(`QuotaExceededError`) 시 친절한 토스트 + 저장 취소·롤백
 - **표지 팔레트(단행본 톤 8색)**: 차콜네이비 `#1E242B` · 딥그린 `#2D4036` · 버건디 `#5E2C30` · 잉크그레이 `#3A3835` · 토프 `#8A7355` · 앤틱머스타드 `#B48A3E` · 린넨베이지 `#C9BFA9` · 오프화이트 `#EAE7DF`
 - **인생작 규칙**: 연도마다 최대 2권 (초과하면 안내 문구가 떠요) · 책등 위엔 책갈피 리본이 내려오고, 표지 앞면엔 `FAVOURITE · 인생작` 태그
 - **책등 제목**: `assets/js/common.js`의 `spineLayout`이 제목 길이에 맞춰 글자 크기와 세로 칸(열)을 계산해 잘리거나 뭉개지지 않게 표시 (HTML·4:5 이미지 동일 로직)
@@ -119,7 +121,7 @@ await BookshelfStore.init();
 - 저장 상태 구조: `{ version, books[], quotes[], awards[], meta }`
 
 ### 데이터 모델 요약
-- **book**: `id, title, author, color, coverUrl, spineUrl, pages, genre, status(planned|reading|finished), startDate, finishDate, rating(0~5, 0.5단위), review, favorite, createdAt`
+- **book**: `id, title, author, color, coverUrl, spineUrl, spineTrim(0~35, 0.5단위 · 기본 0), pages, genre, status(planned|reading|finished), startDate, finishDate, rating(0~5, 0.5단위), review, favorite, createdAt`  (옛 데이터에 `spineTrim`이 없으면 0으로 자동 보완)
 - **quote**: `id, bookId, text, page, createdAt`
 - **award**: `id, year, category(fiction|nonfiction|quote|author), bookId | quoteId`
 
@@ -200,3 +202,14 @@ work/sujin-bookshelf-widgets/
 - 검수(수진님 실제 책장 5권: 인생작 2 + 책등 사진 2 + 2025년 1): 임베드 780·900·960·1060·1280px 모두 `scrollWidth === clientWidth`, `4:5 이미지 저장`·`4 TITLES`·`☆ 5.0`까지 우측 잘림 0 · 15권 다권 스트레스 테스트도 임베드 420~1300px(10px 간격)·일반 360~1300px 전 폭에서 넘침 0
 - 바닥선 정렬: 모든 책등·표지 `bottom` 동일(2x 확인), 모바일 375px·다크 테마·헤드리스 콘솔 에러 0, 깨진 spineUrl → 타이포 책등 자동 복귀 확인
 - 스크린샷: `v4_embed_780.png` · `v4_embed_900.png` · `v4_embed_960.png` · `v4_embed_1060.png` · `v4_embed_1280.png` · `v4_embed_960_row_2x.png` · `v4_desktop_1280.png` · `v4_mobile_375.png` · `v4_dark_embed_960.png` · `v4_hero_shelf.png` · `export_shelf_v4.png`
+
+### v5 — 표지·책등 사진 직접 업로드 · 책등 흰 여백 자동 제거 · 책장 제목 변경 (검수: `qa/sujin-bookshelf-widgets/v5/v5_qa.py`, 결과: `qa/sujin-bookshelf-widgets/v5/v5_result.json`)
+- **사진 업로드**: `[사진 업로드/사진 바꾸기]`·`[삭제]` 버튼 + 숨은 `<input type="file" accept="image/*">`. data URL일 때는 주소 입력칸을 `업로드된 사진 사용 중 · 341×640 · 12KB` 배지로 바꿔 깔끔하게 표시
+- **리사이즈·압축**: 표지 최대 높이 640px quality 0.82(투명 PNG는 WebP 보존) · 책등 640px quality 0.85 → 각각 약 11~12KB(`test_cover.png` 427×640 11KB · `test_padded_spine.png` 341×640 12KB)
+- **책등 흰 여백 자동 제거**: `UI.analyzeSpineTrim` — 가장자리부터 거의 단색 흰색·밝은 회색(R,G,B ≥ 228 & 채도 낮음, 또는 균일한 밝은 회색)이 92% 이상인 열을 감지해 정지(안쪽 글자/디자인은 안 건드림, 여유 마진 1~2px, 최대 좌우 각 35%, 남는 폭 16px 이상, 좌우 비대칭이면 넓은 쪽 초과분만 잘라 가운데 정렬). 좌우 30% 흰 띠 테스트 이미지(`test_padded_spine.png` 480×900) → **자동 29% 트리밍**, 흰 여백 있던 열 사라짐(요소 픽셀 검사 `innerNearWhiteCols = 0`)
+- **수동 조절**: `양쪽 여백 자르기 (%)` 슬라이더(0~35%, 0.5 단위) + `[원본 그대로 쓰기]` 토글. `spineTrim > 0`이면 책등 상자 폭 = `원본 비율 × (1 − 2×trim) × 높이`로 줄고, `.spine-media`(overflow hidden) 안에서 이미지가 `width: 1/(1−2t)`, `left: −100t/(1−2t)%`로 확대돼 가운데 알맹이만 보임. 책장 · 허브 미니 책장 · 모달 미리보기 · `Canvas 4:5 PNG`(`ctx.drawImage` srcX/srcW) 모두 동일 크롭
+- **외부 CORS 주소**: `UI.probeSpineTrim`으로 픽셀을 못 읽으면 한 줄 안내"외부 주소는 자동 여백 제거가 안 돼서, 아래 슬라이더로 양쪽을 잘라 쓰세요." + 수동 슬라이더로 동일하게 크롭(25% → 이미지 `width:200%; left:-50%`, 상자 폭 0.5배)
+- **책장 제목**: 설정 팝오버에 `책장 제목` 입력(기본 `수진님의 인생책장`, 최대 40자, 공백만 남으면 기본값으로 복귀, `localStorage` 키 `sujin-bookshelf:title`) → 6개 페이지 헤더 `.brand-name` · `<title>` · 히어로 제목/푸터 · 같은 출처 iframe 미리보기 실시간 반영 · 책장·어워드 4:5 PNG의 상단 마스트헤드/하단 서명/파일명(`우리-자매의-인생책장_전체_4x5.png`)에 반영
+- **용량 초과**: `localStorage` 가 꽉 찬 상태에서 저장 → 토스트 `저장 공간이 부족해요. 오래된 사진이나 안 쓰는 책을 정리해 주세요` · 모달 유지 · 상태 롤백(책 수 6 유지) · 공간을 비우고 다시 저장하면 정상 저장
+- 검수: `test_cover.png` 표지 업로드 → 대표색 `#6A3337` 자동 적용 · 4:5 PNG 1080×1350에 업로드 표지·트리밍 책등·바뀐 제목 반영 · 옛 데이터(`spineTrim` 없음) → 0으로 호환 · 모바일 375px 넘침 0 · 콘솔 에러 0(CORS 감지는 예상된 네트워크 로그 2건만) · 이모지 0
+- 스크린샷: `form_spine_auto.png` · `form_spine_manual25.png` · `form_spine_original.png` · `form_cover_uploaded.png` · `form_cors_hint.png` · `shelf_upload_1280.png` · `spine_uploaded_elem.png` · `hero_shelf.png` · `settings_popover.png` · `settings_title_changed.png` · `export_shelf_upload_title.png` · `export_award_title.png` · `quota_toast.png` · `mobile_form_375.png` · `mobile_shelf_375.png` · `legacy_shelf.png` · `title_shelf.png`

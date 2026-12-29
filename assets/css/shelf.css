@@ -281,15 +281,24 @@
   background: none;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
-.spine-img {
+/* 책등 사진은 .spine-media 가 상자 안에서만 잘라 보여줘요 (spineTrim 만큼 좌우로 넓게 키운 img 를 가운데만 노출) */
+.spine-media {
   position: absolute;
   inset: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: 2px 2px 0 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.spine-img {
+  position: absolute;
+  top: 0; left: 0;
   width: 100%; height: 100%;
+  max-width: none;
   display: block;
   object-fit: cover;
   object-position: center;
-  border-radius: 2px 2px 0 0;
-  z-index: 1;
   pointer-events: none;
 }
 

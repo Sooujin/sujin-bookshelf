@@ -44,42 +44,42 @@
     version: SCHEMA_VERSION,
     books: [
       {
-        id: 'b1', title: '채식주의자', author: '한강', color: '#2D4036', coverUrl: '', spineUrl: '',
+        id: 'b1', title: '채식주의자', author: '한강', color: '#2D4036', coverUrl: '', spineUrl: '', spineTrim: 0,
         pages: 247, genre: '문학', status: 'finished',
         startDate: '2026-01-05', finishDate: '2026-01-18',
         rating: 5, review: '욕망과 폭력이 뒤섞인 문장이 오래 남았다.', favorite: true,
         createdAt: '2026-01-18T09:00:00'
       },
       {
-        id: 'b2', title: '빅터 프랭클의 죽음의 수용소에서', author: '빅터 프랭클', color: '#1E242B', coverUrl: '', spineUrl: '',
+        id: 'b2', title: '빅터 프랭클의 죽음의 수용소에서', author: '빅터 프랭클', color: '#1E242B', coverUrl: '', spineUrl: '', spineTrim: 0,
         pages: 216, genre: '인문', status: 'finished',
         startDate: '2026-06-10', finishDate: '2026-06-24',
         rating: 5, review: '고통 속에서도 의미를 고르는 힘.', favorite: true,
         createdAt: '2026-06-24T09:00:00'
       },
       {
-        id: 'b3', title: '불편한 편의점', author: '김호연', color: '#B48A3E', coverUrl: '', spineUrl: '',
+        id: 'b3', title: '불편한 편의점', author: '김호연', color: '#B48A3E', coverUrl: '', spineUrl: '', spineTrim: 0,
         pages: 300, genre: '소설', status: 'finished',
         startDate: '2026-11-20', finishDate: '2026-12-03',
         rating: 4.5, review: '다정한 사람들이 모인 동네 냄새가 났다.', favorite: false,
         createdAt: '2026-12-03T09:00:00'
       },
       {
-        id: 'b4', title: '달러구트 꿈 백화점', author: '이미예', color: '#5E2C30', coverUrl: '', spineUrl: '',
+        id: 'b4', title: '달러구트 꿈 백화점', author: '이미예', color: '#5E2C30', coverUrl: '', spineUrl: '', spineTrim: 0,
         pages: 304, genre: '판타지', status: 'finished',
         startDate: '2025-11-28', finishDate: '2025-12-12',
         rating: 4, review: '잠들기 전에 읽기 좋은 포근한 이야기.', favorite: false,
         createdAt: '2025-12-12T09:00:00'
       },
       {
-        id: 'b5', title: '작별인사', author: '김영하', color: '#3A3835', coverUrl: '', spineUrl: '',
+        id: 'b5', title: '작별인사', author: '김영하', color: '#3A3835', coverUrl: '', spineUrl: '', spineTrim: 0,
         pages: 320, genre: '소설', status: 'reading',
         startDate: '2026-12-14', finishDate: '',
         rating: 0, review: '', favorite: false,
         createdAt: '2026-12-14T09:00:00'
       },
       {
-        id: 'b6', title: '우리가 빛의 속도로 갈 수 없다면', author: '김초엽', color: '#8A7355', coverUrl: '', spineUrl: '',
+        id: 'b6', title: '우리가 빛의 속도로 갈 수 없다면', author: '김초엽', color: '#8A7355', coverUrl: '', spineUrl: '', spineTrim: 0,
         pages: 328, genre: 'SF', status: 'planned',
         startDate: '', finishDate: '',
         rating: 0, review: '', favorite: false,
@@ -114,11 +114,13 @@
           return raw ? JSON.parse(raw) : null;
         } catch (e) { return null; }
       },
+      lastError: null,
       save: function (state) {
         try {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          this.lastError = null;
           return true;
-        } catch (e) { return false; }
+        } catch (e) { this.lastError = e; return false; }
       }
     }
     /* notion API / JSON 파일 어댑터 자리 — 위 파일 머리말의 예시 참고 */
@@ -154,6 +156,13 @@
     var m = String(v).match(/^\d{4}-\d{2}-\d{2}/);
     return m ? m[0] : '';
   }
+  /* 책등 양쪽 흰 여백 자르기(0~35%, 0.1% 단위) — 옛 데이터(필드 없음)는 0으로 호환 */
+  function clampSpineTrim(v) {
+    var n = numOr(v, 0);
+    if (n < 0) n = 0;
+    if (n > 35) n = 35;
+    return Math.round(n * 10) / 10;
+  }
   function normalizeBook(b) {
     var status = BOOK_STATUS[b && b.status] ? b.status : 'planned';
     var book = {
@@ -163,6 +172,7 @@
       color: (/^#[0-9a-fA-F]{6}$/.test(b && b.color) ? b.color : '#3A3835'),
       coverUrl: String((b && b.coverUrl) || '').trim(),
       spineUrl: String((b && b.spineUrl) || '').trim(),
+      spineTrim: clampSpineTrim(b && b.spineTrim),
       pages: Math.max(0, Math.round(numOr(b && b.pages, 0))),
       genre: String((b && b.genre) || '').trim(),
       status: status,
@@ -210,10 +220,36 @@
       try { fn(store.getState(), { type: type, detail: detail || null }); } catch (e) { console.warn('[BookshelfStore] listener error', e); }
     });
   }
-  function persist() {
-    try { adapter.save(state); } catch (e) { console.warn('[BookshelfStore] save failed', e); }
+  function isQuotaError(err) {
+    if (!err) return false;
+    return err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED' || err.code === 22 || err.code === 1014;
   }
-  function commit(type, detail) { persist(); emit(type, detail); }
+  /* 저장 결과를 돌려줘요. 실패(용량 초과 등)하면 이벤트를 보내지 않고 호출한 쪽이 되돌릴 수 있게 해요. */
+  function persist() {
+    var ok = false, err = null;
+    try {
+      var r = adapter.save(state);
+      ok = (r === undefined) ? true : !!r;
+      if (!ok) err = adapter.lastError || null;
+    } catch (e) { err = e; ok = false; }
+    if (!ok) {
+      var result = { ok: false, quota: isQuotaError(err), error: err || null };
+      store.lastSaveResult = result;
+      console.warn('[BookshelfStore] save failed', err);
+      return result;
+    }
+    store.lastSaveResult = { ok: true, quota: false, error: null };
+    return store.lastSaveResult;
+  }
+  function commit(type, detail) {
+    var res = persist();
+    if (res.ok) emit(type, detail);
+    return res;
+  }
+  /* 저장 실패 시 직전 상태로 되돌리기 */
+  function restoreSnapshot(snapshot) {
+    try { state = JSON.parse(snapshot); } catch (e) {}
+  }
 
   /* ---------- 연도 계산 ---------- */
   function yearOfBook(book) {
@@ -235,6 +271,8 @@
     isNonfiction: isNonfiction,
     yearOfBook: yearOfBook,
     todayISO: todayISO,
+    /* 마지막 저장 결과 { ok, quota, error } — 용량 초과(QuotaExceededError) 안내용 */
+    lastSaveResult: { ok: true, quota: false, error: null },
 
     /* 처음 한 번만 불러도 되고, 여러 번 불러도 안전합니다. */
     init: function () {
@@ -306,19 +344,22 @@
       return count >= 2;
     },
     addBook: function (data) {
+      var snapshot = JSON.stringify(state);
       var book = normalizeBook(Object.assign({}, data));
       if (!book.createdAt) book.createdAt = new Date().toISOString();
       if (book.status === 'reading' && !book.startDate) book.startDate = todayISO();
       if (book.status === 'finished' && !book.finishDate) book.finishDate = todayISO();
       if (book.favorite && store.isFavoriteLimitReached(book, null)) book.favorite = false;
       store.getState().books.push(book);
-      commit('book:add', { id: book.id });
+      var res = commit('book:add', { id: book.id });
+      if (!res.ok) { restoreSnapshot(snapshot); return null; }
       return book;
     },
     updateBook: function (id, patch) {
       var books = store.getState().books;
       var idx = books.findIndex(function (b) { return b.id === id; });
       if (idx === -1) return null;
+      var snapshot = JSON.stringify(state);
       var prev = books[idx];
       var next = normalizeBook(Object.assign({}, prev, patch, { id: prev.id, createdAt: prev.createdAt }));
       if (patch && patch.status && patch.status !== prev.status) {
@@ -328,13 +369,15 @@
       }
       if (next.favorite && store.isFavoriteLimitReached(next, id)) next.favorite = false;
       books[idx] = next;
-      commit('book:update', { id: id });
+      var res = commit('book:update', { id: id });
+      if (!res.ok) { restoreSnapshot(snapshot); return null; }
       return next;
     },
     deleteBook: function (id) {
       var st = store.getState();
       var book = store.getBook(id);
       if (!book) return false;
+      var snapshot = JSON.stringify(state);
       st.books = st.books.filter(function (b) { return b.id !== id; });
       var removedQuoteIds = {};
       st.quotes = st.quotes.filter(function (q) {
@@ -346,7 +389,8 @@
         if (a.quoteId && removedQuoteIds[a.quoteId]) return false;
         return true;
       });
-      commit('book:delete', { id: id });
+      var res = commit('book:delete', { id: id });
+      if (!res.ok) { restoreSnapshot(snapshot); return false; }
       return true;
     },
     setStatus: function (id, status) {
