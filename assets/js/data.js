@@ -44,42 +44,42 @@
     version: SCHEMA_VERSION,
     books: [
       {
-        id: 'b1', title: '채식주의자', author: '한강', color: '#2D4036', coverUrl: '',
+        id: 'b1', title: '채식주의자', author: '한강', color: '#2D4036', coverUrl: '', spineUrl: '',
         pages: 247, genre: '문학', status: 'finished',
         startDate: '2026-01-05', finishDate: '2026-01-18',
         rating: 5, review: '욕망과 폭력이 뒤섞인 문장이 오래 남았다.', favorite: true,
         createdAt: '2026-01-18T09:00:00'
       },
       {
-        id: 'b2', title: '빅터 프랭클의 죽음의 수용소에서', author: '빅터 프랭클', color: '#1E242B', coverUrl: '',
+        id: 'b2', title: '빅터 프랭클의 죽음의 수용소에서', author: '빅터 프랭클', color: '#1E242B', coverUrl: '', spineUrl: '',
         pages: 216, genre: '인문', status: 'finished',
         startDate: '2026-06-10', finishDate: '2026-06-24',
         rating: 5, review: '고통 속에서도 의미를 고르는 힘.', favorite: true,
         createdAt: '2026-06-24T09:00:00'
       },
       {
-        id: 'b3', title: '불편한 편의점', author: '김호연', color: '#B48A3E', coverUrl: '',
+        id: 'b3', title: '불편한 편의점', author: '김호연', color: '#B48A3E', coverUrl: '', spineUrl: '',
         pages: 300, genre: '소설', status: 'finished',
         startDate: '2026-11-20', finishDate: '2026-12-03',
         rating: 4.5, review: '다정한 사람들이 모인 동네 냄새가 났다.', favorite: false,
         createdAt: '2026-12-03T09:00:00'
       },
       {
-        id: 'b4', title: '달러구트 꿈 백화점', author: '이미예', color: '#5E2C30', coverUrl: '',
+        id: 'b4', title: '달러구트 꿈 백화점', author: '이미예', color: '#5E2C30', coverUrl: '', spineUrl: '',
         pages: 304, genre: '판타지', status: 'finished',
         startDate: '2025-11-28', finishDate: '2025-12-12',
         rating: 4, review: '잠들기 전에 읽기 좋은 포근한 이야기.', favorite: false,
         createdAt: '2025-12-12T09:00:00'
       },
       {
-        id: 'b5', title: '작별인사', author: '김영하', color: '#3A3835', coverUrl: '',
+        id: 'b5', title: '작별인사', author: '김영하', color: '#3A3835', coverUrl: '', spineUrl: '',
         pages: 320, genre: '소설', status: 'reading',
         startDate: '2026-12-14', finishDate: '',
         rating: 0, review: '', favorite: false,
         createdAt: '2026-12-14T09:00:00'
       },
       {
-        id: 'b6', title: '우리가 빛의 속도로 갈 수 없다면', author: '김초엽', color: '#8A7355', coverUrl: '',
+        id: 'b6', title: '우리가 빛의 속도로 갈 수 없다면', author: '김초엽', color: '#8A7355', coverUrl: '', spineUrl: '',
         pages: 328, genre: 'SF', status: 'planned',
         startDate: '', finishDate: '',
         rating: 0, review: '', favorite: false,
@@ -162,6 +162,7 @@
       author: String((b && b.author) || '').trim(),
       color: (/^#[0-9a-fA-F]{6}$/.test(b && b.color) ? b.color : '#3A3835'),
       coverUrl: String((b && b.coverUrl) || '').trim(),
+      spineUrl: String((b && b.spineUrl) || '').trim(),
       pages: Math.max(0, Math.round(numOr(b && b.pages, 0))),
       genre: String((b && b.genre) || '').trim(),
       status: status,

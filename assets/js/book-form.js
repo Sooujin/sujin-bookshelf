@@ -34,6 +34,7 @@
       author: defaults.author || '',
       color: defaults.color || randomPalette(),
       coverUrl: '',
+      spineUrl: '',
       pages: '',
       genre: defaults.genre || '',
       status: defaults.status || 'planned',
@@ -107,7 +108,11 @@
                 '<label class="color-custom" title="직접 색 고르기"><input type="color" id="bfColor" value="' + UI.Color.norm(draft.color) + '" aria-label="직접 색 고르기"><span>직접 고르기</span></label>' +
               '</div></div>' +
             '<div class="field span-2"><label for="bfCover">표지 이미지 주소 <span class="opt">(선택)</span></label>' +
-              '<input class="input" id="bfCover" name="coverUrl" type="url" placeholder="https://… 이미지 주소를 넣으면 표지로 보여요" value="' + UI.escapeAttr(draft.coverUrl) + '"></div>' +
+              '<input class="input" id="bfCover" name="coverUrl" type="url" placeholder="https://… 이미지 주소를 넣으면 표지로 보여요" value="' + UI.escapeAttr(draft.coverUrl) + '">' +
+              '<div class="color-suggest" id="bfColorSuggest" hidden></div></div>' +
+            '<div class="field span-2"><label for="bfSpine">책등 이미지 주소 <span class="opt">(선택)</span></label>' +
+              '<input class="input" id="bfSpine" name="spineUrl" type="url" placeholder="https://… 세로 책등에 사진을 그대로 깔고 싶을 때" value="' + UI.escapeAttr(draft.spineUrl || '') + '">' +
+              '<div class="field-hint">비워 두면 제목·작가·장르로 만든 타이포 책등이 보여요. 주소를 넣으면 책등 전체에 사진이 덮여요.</div></div>' +
             '<div class="field span-2"><label class="check-line" id="bfFavWrap"><input type="checkbox" id="bfFav"' + (draft.favorite ? ' checked' : '') + (draft.status === 'finished' ? '' : ' disabled') + '>' +
               '<span class="check-box" aria-hidden="true">' + UI.icon('check', 12) + '</span>' +
               '<span class="check-txt"><span class="check-mark">' + UI.icon('bookmark', 14) + '</span> 인생작으로 표시</span>' +
@@ -161,7 +166,9 @@
       var q = function (sel) { return body.querySelector(sel); };
       var titleInput = q('#bfTitle'), authorInput = q('#bfAuthor'), genreInput = q('#bfGenre'), pagesInput = q('#bfPages');
       var startInput = q('#bfStart'), finishInput = q('#bfFinish'), reviewInput = q('#bfReview'), coverInput = q('#bfCover');
+      var spineInput = q('#bfSpine'), colorSuggest = q('#bfColorSuggest');
       var colorInput = q('#bfColor'), favInput = q('#bfFav');
+      var colorTouched = false, suggestHex = null, colorTimer = null;
       var starEl = q('#bfStar'), starFill = q('#bfStarFill'), starHit = q('#bfStarHit'), starValue = q('#bfStarValue');
 
       /* 별점 입력: 5칸 각각의 왼쪽 절반 = .5, 오른쪽 절반 = 1.0 */
@@ -218,6 +225,21 @@
       });
 
       /* 색 선택 */
+      function renderSuggest() {
+        if (!suggestHex) { colorSuggest.hidden = true; colorSuggest.innerHTML = ''; return; }
+        var applied = UI.Color.norm(draft.color) === suggestHex;
+        colorSuggest.hidden = false;
+        colorSuggest.innerHTML = '<span class="color-suggest-dot" style="--sw:' + suggestHex + '" aria-hidden="true"></span>' +
+          '<span>표지에서 뽑은 대표색 <b>' + suggestHex.toUpperCase() + '</b>' + (applied ? ' — 책 색에 적용 중' : '') + '</span>' +
+          (applied ? '' : '<button type="button" class="link-btn" data-apply-color="' + suggestHex + '">이 색 적용</button>');
+      }
+      colorSuggest.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-apply-color]');
+        if (!btn) return;
+        draft.color = btn.dataset.applyColor;
+        colorTouched = true;
+        syncColor();
+      });
       function syncColor() {
         var c = UI.Color.norm(draft.color);
         body.querySelectorAll('.swatch').forEach(function (b) {
@@ -226,15 +248,41 @@
           b.setAttribute('aria-pressed', String(on));
         });
         colorInput.value = c;
+        renderSuggest();
         updatePreview();
       }
       q('#bfSwatches').addEventListener('click', function (e) {
         var b = e.target.closest('.swatch');
         if (!b) return;
         draft.color = b.dataset.color;
+        colorTouched = true;
         syncColor();
       });
-      colorInput.addEventListener('input', function () { draft.color = colorInput.value; syncColor(); });
+      colorInput.addEventListener('input', function () { draft.color = colorInput.value; colorTouched = true; syncColor(); });
+
+      /* 표지 이미지 주소에서 대표색을 뽑아 제안 (같은 출처/CORS 허용일 때만 · 실패하면 기존 색 유지) */
+      function tryExtractColor() {
+        clearTimeout(colorTimer);
+        var url = coverInput.value.trim();
+        if (!/^https?:\/\//i.test(url) && !/^data:image\//i.test(url)) {
+          suggestHex = null;
+          renderSuggest();
+          return;
+        }
+        colorTimer = setTimeout(function () {
+          UI.extractDominantColor(url).then(function (hex) {
+            if (coverInput.value.trim() !== url) return;
+            if (!hex) return;
+            suggestHex = hex;
+            if (!existing && !colorTouched) {
+              draft.color = hex;
+              syncColor();
+            } else {
+              renderSuggest();
+            }
+          });
+        }, 450);
+      }
 
       function updatePreview() {
         q('#bfPreview').innerHTML = UI.coverHTML({
@@ -247,6 +295,8 @@
       titleInput.addEventListener('input', updatePreview);
       authorInput.addEventListener('input', updatePreview);
       coverInput.addEventListener('input', updatePreview);
+      coverInput.addEventListener('input', tryExtractColor);
+      coverInput.addEventListener('change', tryExtractColor);
 
       function clearErrors() {
         ['#bfTitleErr', '#bfDateErr', '#bfFavErr'].forEach(function (id) { var el = q(id); el.hidden = true; el.textContent = ''; });
@@ -281,6 +331,7 @@
           review: reviewInput.value.trim(),
           color: UI.Color.norm(draft.color),
           coverUrl: coverInput.value.trim(),
+          spineUrl: spineInput.value.trim(),
           favorite: favorite
         };
         if (favorite && Store.isFavoriteLimitReached(payload, existing ? existing.id : null)) {

@@ -11,9 +11,8 @@
   var C = UI.Color;
   var esc = UI.escape;
 
-  /* 책등 크기: 쪽수에 따라 높이·두께가 조금씩 달라요 */
-  function spineWidth(book) { return Math.round(42 + Math.min(10, (book.pages || 220) / 50)); }
-  function spineHeight(book) { return Math.round(130 + Math.min(30, (book.pages || 220) / 13)); }
+  /* 책등 크기: 쪽수에 따른 두께 차이 + 미세한 판형(높이) 리듬 — common.js의 spineDims와 동일 */
+  function spineDims(book) { return UI.spineDims(book); }
 
   var state = {
     filter: 'all',
@@ -107,11 +106,8 @@
         '<span class="face-cover">' + UI.coverHTML(b, 'cover--face') + '<span class="face-ribbon" aria-hidden="true"></span></span>' +
       '</button>';
     }
-    var padTop = b.favorite ? 28 : 16;
-    var lay = UI.spineLayout(b.title, it.w, it.h, { padTop: padTop, padBottom: 14, max: 12.5, min: 8.5 });
-    return '<button type="button" class="spine' + (b.favorite ? ' has-fav' : '') + '" data-book-id="' + esc(b.id) + '" title="' + esc(b.title) + '" aria-label="' + esc(b.title) + ' — 책 정보 보기" style="--c:' + c + ';--c-ink:' + ink + ';--w:' + it.w + 'px;--h:' + it.h + 'px">' +
-      (b.favorite ? '<span class="spine-ribbon" aria-hidden="true"></span>' : '') +
-      UI.spineTitleHTML(lay) +
+    return '<button type="button" class="spine' + (b.favorite ? ' has-fav' : '') + (b.spineUrl ? ' has-img' : '') + '" data-book-id="' + esc(b.id) + '" title="' + esc(b.title) + '" aria-label="' + esc(b.title) + ' — 책 정보 보기" style="--c:' + c + ';--c-ink:' + ink + ';--w:' + it.w + 'px;--h:' + it.h + 'px">' +
+      UI.spineInnerHTML(b, { prefix: 'spine', w: it.w, h: it.h, no: it.no, padTop: 28, padBottom: 28, max: 12.5, min: 8, ribbon: true }) +
     '</button>';
   }
 
@@ -153,7 +149,10 @@
     var items = [];
     var faceW = narrow ? 120 : (isEmbed ? 126 : 136);
     favs.forEach(function (b) { items.push({ type: 'face', book: b, w: faceW }); });
-    spines.forEach(function (b) { items.push({ type: 'spine', book: b, w: spineWidth(b), h: spineHeight(b) }); });
+    spines.forEach(function (b) {
+      var dm = spineDims(b);
+      items.push({ type: 'spine', book: b, w: dm.w, h: dm.h, no: list.indexOf(b) + 1 });
+    });
 
     var rows = pack(items, avail, 3);
 
@@ -252,13 +251,18 @@
     ctx.restore();
   }
 
-  function drawSpineTitle(ctx, title, x, top, w, h, ink, padTop, padBottom) {
-    var lay = UI.spineLayout(title, w, h, { padTop: padTop, padBottom: padBottom, max: 12.5, min: 8.5 });
+  function drawSpineTitle(ctx, title, x, top, w, h, ink, padTop, padBottom, s) {
+    var lay = UI.spineLayout(title, w, h, { padTop: padTop, padBottom: padBottom, max: 12.5 * s, min: 8 * s });
     var fs = lay.fs;
     var step = fs * 1.06;
     var colStep = fs * 1.22;
     var cols = lay.cols;
     var centerX = x + w / 2;
+    var innerH = Math.max(24, h - padTop - padBottom);
+    var maxLen = 0;
+    cols.forEach(function (col) { maxLen = Math.max(maxLen, Array.from(col).length); });
+    var blockH = maxLen * step;
+    var startY = top + padTop + Math.max(0, (innerH - blockH) / 2) + step / 2;
 
     ctx.save();
     ctx.font = UI.canvasFont('display', 600, fs);
@@ -266,36 +270,120 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (var c = 0; c < cols.length; c++) {
-      // cols[0]이 오른쪽 첫 칸
+      // cols[0]이 오른쪽 첫 칸 — 모든 칸이 같은 높이에서 시작
       var cx = centerX + ((cols.length - 1) / 2 - c) * colStep;
       var chars = Array.from(cols[c]);
       for (var r = 0; r < chars.length; r++) {
-        ctx.fillText(chars[r], cx, top + padTop + step / 2 + r * step);
+        ctx.fillText(chars[r], cx, startY + r * step);
       }
     }
     ctx.restore();
   }
 
-  function drawSpine(ctx, book, x, baselineY, w, h) {
+  /* 미세 클로스(린넨) 결 패턴 — CSS의 --spine-noise 타일과 같은 유기적 노이즈 */
+  function makeClothTexture(ctx) {
+    try {
+      var N = 32;
+      var pc = document.createElement('canvas');
+      pc.width = N; pc.height = N;
+      var p = pc.getContext('2d');
+      var seed = 7;
+      function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+      var img = p.createImageData(N, N);
+      for (var i = 0; i < N * N; i++) {
+        var r1 = rnd(), r2 = rnd();
+        if (r1 < 0.55) {
+          img.data[i * 4] = 255; img.data[i * 4 + 1] = 255; img.data[i * 4 + 2] = 255;
+          img.data[i * 4 + 3] = Math.floor(r2 * r2 * 26);
+        } else {
+          img.data[i * 4] = 0; img.data[i * 4 + 1] = 0; img.data[i * 4 + 2] = 0;
+          img.data[i * 4 + 3] = Math.floor(r2 * r2 * 20);
+        }
+      }
+      p.putImageData(img, 0, 0);
+      return ctx.createPattern(pc, 'repeat');
+    } catch (e) { return null; }
+  }
+
+  /* 상·하단 제본 밴드 (장르에 따라 2줄 또는 1줄) */
+  function drawSpineBands(ctx, x, top, w, h, ink, s, single) {
+    ctx.save();
+    ctx.fillStyle = C.rgba(ink, single ? 0.5 : 0.4);
+    var bw = w * 0.68, bx = x + (w - bw) / 2;
+    var th = Math.max(1, Math.round(1 * s));
+    ctx.fillRect(bx, top + 7 * s, bw, th);
+    if (!single) ctx.fillRect(bx, top + 10 * s, bw, th);
+    ctx.fillRect(bx, top + h - 8 * s, bw, th);
+    if (!single) ctx.fillRect(bx, top + h - 11 * s, bw, th);
+    ctx.restore();
+  }
+
+  function drawSpine(ctx, book, x, baselineY, w, h, spineImg, cloth, s, no) {
     var c = C.norm(book.color);
     var ink = C.inkFor(c);
     var top = baselineY - h;
 
-    ctx.fillStyle = c;
-    ctx.fillRect(x, top, w, h);
-    // 책등 힌지
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
-    ctx.fillRect(x, top, 3, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.fillRect(x + 3, top, 1, h);
-    // 위·아래 헤어라인
-    ctx.fillStyle = C.rgba(ink, 0.32);
-    ctx.fillRect(x + w * 0.24, top + 10, w * 0.52, 1);
-    ctx.fillRect(x + w * 0.24, top + h - 11, w * 0.52, 1);
+    if (spineImg) {
+      // object-fit: cover 과 같은 중앙 크롭
+      var ar = spineImg.width / spineImg.height, boxAr = w / h, sw, sh, sx, sy;
+      if (ar > boxAr) { sh = spineImg.height; sw = sh * boxAr; sx = (spineImg.width - sw) / 2; sy = 0; }
+      else { sw = spineImg.width; sh = sw / boxAr; sx = 0; sy = (spineImg.height - sh) / 2; }
+      try { ctx.drawImage(spineImg, sx, sy, sw, sh, x, top, w, h); } catch (e) {}
+    } else {
+      ctx.fillStyle = c;
+      ctx.fillRect(x, top, w, h);
+    }
 
-    var padTop = book.favorite ? 28 : 16;
-    drawSpineTitle(ctx, book.title, x, top, w, h, ink, padTop, 14);
-    if (book.favorite) drawRibbon(ctx, x + w - 10, top - 5, ink, 5, 19);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, top, w, h); ctx.clip();
+
+    // 미세 클로스(린넨) 결
+    if (cloth) { ctx.fillStyle = cloth; ctx.fillRect(x, top, w, h); }
+
+    // 제본 곡률: 왼쪽 힌지 그림자 → 둥근 빛 → 가운데 평평 → 오른쪽 가장자리 그림자
+    var gx = ctx.createLinearGradient(x, 0, x + w, 0);
+    gx.addColorStop(0, 'rgba(0,0,0,0.34)');
+    gx.addColorStop(0.05, 'rgba(0,0,0,0.12)');
+    gx.addColorStop(0.13, 'rgba(255,255,255,0.20)');
+    gx.addColorStop(0.28, 'rgba(255,255,255,0.04)');
+    gx.addColorStop(0.48, 'rgba(255,255,255,0)');
+    gx.addColorStop(0.70, 'rgba(0,0,0,0)');
+    gx.addColorStop(0.88, 'rgba(0,0,0,0.08)');
+    gx.addColorStop(1, 'rgba(0,0,0,0.28)');
+    ctx.fillStyle = gx; ctx.fillRect(x, top, w, h);
+
+    // 위·아래 은은한 빛과 그림자 (아래는 선반에 닿는 접지 그림자)
+    var gy = ctx.createLinearGradient(0, top, 0, top + h);
+    gy.addColorStop(0, 'rgba(255,255,255,0.09)');
+    gy.addColorStop(0.16, 'rgba(255,255,255,0)');
+    gy.addColorStop(0.74, 'rgba(0,0,0,0)');
+    gy.addColorStop(0.94, 'rgba(0,0,0,0.12)');
+    gy.addColorStop(1, 'rgba(0,0,0,0.26)');
+    ctx.fillStyle = gy; ctx.fillRect(x, top, w, h);
+
+    if (!spineImg) {
+      var single = UI.spineIsNonfiction(book);
+      drawSpineBands(ctx, x, top, w, h, ink, s, single);
+
+      // 상단 마크 (장르 또는 번호)
+      ctx.save();
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = C.rgba(ink, 0.68);
+      ctx.font = UI.canvasFont('ui', 600, Math.max(4.5, 6.4 * s));
+      drawSpaced(ctx, UI.spineMark(book, no), x + w / 2, top + 18 * s, Math.max(0.4, 0.85 * s), 'center');
+      // 하단 저자
+      if (book.author) {
+        ctx.fillStyle = C.rgba(ink, 0.76);
+        ctx.font = UI.canvasFont('ui', 500, Math.max(4.5, 6.4 * s));
+        drawSpaced(ctx, UI.ellipsize(ctx, book.author, w - 7 * s), x + w / 2, top + h - 18 * s, Math.max(0.2, 0.35 * s), 'center');
+      }
+      ctx.restore();
+
+      drawSpineTitle(ctx, book.title, x, top, w, h, ink, 28 * s, 28 * s, s);
+    }
+    ctx.restore();
+
+    if (book.favorite) drawRibbon(ctx, x + w - 10 * s, top - 5 * s, ink, Math.max(3, 5 * s), 19 * s);
   }
 
   function drawFace(ctx, book, itemX, baselineY, d, img) {
@@ -332,11 +420,13 @@
     });
 
     return UI.canvasFontsReady().then(function () {
-      return UI.loadBookImages(usedBooks);
-    }).then(function (images) {
+      return Promise.all([UI.loadBookImages(usedBooks), UI.loadSpineImages(usedBooks)]);
+    }).then(function (res) {
+      var images = res[0], spineImages = res[1];
       var canvas = document.createElement('canvas');
       canvas.width = W; canvas.height = H;
       var ctx = canvas.getContext('2d');
+      var cloth = makeClothTexture(ctx);
 
       function buildLayout(s) {
         var dims = {
@@ -367,11 +457,8 @@
           var items = [];
           favs.forEach(function (b) { items.push({ type: 'face', book: b, w: dims.faceItemW }); });
           spines.forEach(function (b) {
-            items.push({
-              type: 'spine', book: b,
-              w: Math.round((44 + Math.min(10, (b.pages || 220) / 50)) * s),
-              h: Math.round((132 + Math.min(30, (b.pages || 220) / 14)) * s)
-            });
+            var dm = UI.spineDims(b, s);
+            items.push({ type: 'spine', book: b, w: dm.w, h: dm.h, no: list.indexOf(b) + 1 });
           });
           var rows = pack(items, dims.innerW, dims.gap);
           var caseH = dims.casePadTop + rows.length * dims.rowBookH + rows.length * dims.plankH + Math.max(0, rows.length - 1) * dims.rowGap + dims.casePadBottom;
@@ -524,7 +611,7 @@
             if (it.type === 'face') {
               drawFace(ctx, it.book, x, baselineY, d, images[it.book.id]);
             } else {
-              drawSpine(ctx, it.book, x, baselineY, it.w, it.h);
+              drawSpine(ctx, it.book, x, baselineY, it.w, it.h, spineImages[it.book.id], cloth, d.s, it.no);
             }
             x += it.w + d.gap;
           });

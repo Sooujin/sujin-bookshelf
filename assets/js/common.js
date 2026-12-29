@@ -262,7 +262,7 @@
     if (!chars.length) chars = [' '];
     var n = chars.length;
     var innerH = Math.max(24, h - padTop - padBottom);
-    var innerW = Math.max(14, w - 9);
+    var innerW = Math.max(14, w - (opts.sidePad === undefined ? 9 : opts.sidePad));
     var chosen = null;
     for (var fs = maxFs; fs >= minFs - 0.001; fs -= 0.5) {
       var step = fs * 1.06;
@@ -292,6 +292,165 @@
         }).join('') + '</span>';
       }).join('') +
     '</span>';
+  };
+
+  /* ============================================================
+   * 5-1. 양장본 책등 디테일 도우미 (HTML · 미니 책장 · 4:5 이미지 공용)
+   * ============================================================ */
+  function hashStr(s) {
+    var h = 2166136261 >>> 0;
+    s = String(s || '');
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+  UI.hashStr = hashStr;
+
+  /* 책등 두께·높이: 쪽수에 따른 실제 두께 차이 + 책마다 미세한 판형(높이) 리듬 */
+  UI.spineDims = function (book, scale) {
+    scale = (scale === undefined || scale === null) ? 1 : scale;
+    var pages = Math.max(0, Number(book && book.pages) || 220);
+    var seed = hashStr((book && (book.id || book.title)) || 'book');
+    var w = 36 + Math.min(14, pages / 28) + ((seed % 3) - 1);
+    var h = 136 + Math.min(18, pages / 22) + (((seed >>> 3) % 13) - 6);
+    return { w: Math.max(20, Math.round(w * scale)), h: Math.round(h * scale) };
+  };
+
+  var NONFICTION_RE = /인문|비문학|철학|역사|과학|사회|경제|경영|자기계발|심리|종교|예술|기술|건강|교육|실용/;
+  UI.spineIsNonfiction = function (book) {
+    return NONFICTION_RE.test(String((book && book.genre) || ''));
+  };
+
+  /* 상단 마크: 장르(짧게) 또는 번호 */
+  UI.spineMark = function (book, no) {
+    var g = String((book && book.genre) || '').replace(/\s+/g, '');
+    if (g) return g.length > 4 ? g.slice(0, 4) : g;
+    if (no) return (no < 10 ? '0' : '') + no;
+    return 'BOOK';
+  };
+
+  /* 책등 내부 HTML: 상단 마크 · 세로 제목 · 하단 저자 · 제본 밴드 · (있으면) 책등 이미지 */
+  UI.spineInnerHTML = function (book, opts) {
+    opts = opts || {};
+    var p = opts.prefix || 'spine';
+    var w = opts.w, h = opts.h;
+    var padTop = opts.padTop === undefined ? 28 : opts.padTop;
+    var padBottom = opts.padBottom === undefined ? 28 : opts.padBottom;
+    var single = UI.spineIsNonfiction(book) ? ' is-single' : '';
+    var lay = UI.spineLayout(book.title, w, h, {
+      padTop: padTop, padBottom: padBottom,
+      max: opts.max || 12.5, min: opts.min || 8,
+      sidePad: opts.sidePad
+    });
+    /* 제목 블록(가장 긴 칸 기준)을 상단 마크와 하단 저자 사이 세로 중앙에 놓기 — 모든 칸은 같은 높이에서 시작 */
+    var maxLen = 0;
+    lay.cols.forEach(function (c) { maxLen = Math.max(maxLen, Array.from(c).length); });
+    var innerH = Math.max(24, h - padTop - padBottom);
+    var blockH = maxLen * lay.fs * 1.06;
+    lay.padTop = Math.round((padTop + Math.max(0, (innerH - blockH) / 2)) * 100) / 100;
+    var html = '';
+    html += '<span class="' + p + '-band ' + p + '-band--top' + single + '" aria-hidden="true"></span>';
+    html += '<span class="' + p + '-top" aria-hidden="true">' + escapeHtml(UI.spineMark(book, opts.no)) + '</span>';
+    html += UI.spineTitleHTML(lay, p);
+    if (book.author) html += '<span class="' + p + '-author" aria-hidden="true">' + escapeHtml(book.author) + '</span>';
+    html += '<span class="' + p + '-band ' + p + '-band--bottom' + single + '" aria-hidden="true"></span>';
+    if (book.favorite && opts.ribbon !== false) html += '<span class="' + p + '-ribbon" aria-hidden="true"></span>';
+    if (book.spineUrl) {
+      html += '<img class="' + p + '-img" src="' + escapeAttr(book.spineUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove(\'has-img\');this.remove()">';
+    }
+    return html;
+  };
+
+  /* ============================================================
+   * 5-2. 표지 이미지 대표색 추출 (같은 출처/CORS 허용 시에만 · 실패하면 조용히 null)
+   * ============================================================ */
+  function rgbToHsl(r, g, b) {
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var h = 0, s = 0, l = (max + min) / 2, d = max - min;
+    if (d) {
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+      else if (max === g) h = ((b - r) / d + 2) / 6;
+      else h = ((r - g) / d + 4) / 6;
+    }
+    return { h: h, s: s, l: l };
+  }
+  function hslToRgb(h, s, l) {
+    function hue(p, q, t) {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    }
+    if (s === 0) return { r: l * 255, g: l * 255, b: l * 255 };
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    var p = 2 * l - q;
+    return { r: hue(p, q, h + 1 / 3) * 255, g: hue(p, q, h) * 255, b: hue(p, q, h - 1 / 3) * 255 };
+  }
+  /* 추출한 색을 에디토리얼 책등 팔레트에 어울리게 아주 살짝 다듬기 (너무 흰색·검정·형광색 완화) */
+  function toneForSpine(rgb) {
+    var hsl = rgbToHsl(rgb.r / 255, rgb.g / 255, rgb.b / 255);
+    var l = hsl.l, s = hsl.s;
+    if (l > 0.82) l = 0.82 - (l - 0.82) * 0.32;
+    if (l < 0.12) l = 0.12 + (0.12 - l) * 0.32;
+    l = Math.max(0.10, Math.min(0.86, l));
+    if (s > 0.68) s = 0.68 + (s - 0.68) * 0.4;
+    var out = hslToRgb(hsl.h, s, l);
+    return Color.rgbToHex(out.r, out.g, out.b);
+  }
+
+  UI.extractDominantColor = function (url) {
+    return new Promise(function (resolve) {
+      url = String(url || '').trim();
+      if (!url) { resolve(null); return; }
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      var done = false;
+      function finish(v) { if (done) return; done = true; resolve(v); }
+      var timer = setTimeout(function () { finish(null); }, 5000);
+      img.onload = function () {
+        try {
+          var cv = document.createElement('canvas');
+          cv.width = 28; cv.height = 28;
+          var ctx = cv.getContext('2d');
+          var s = Math.min(img.naturalWidth || 0, img.naturalHeight || 0);
+          if (!s) { clearTimeout(timer); finish(null); return; }
+          ctx.drawImage(img, ((img.naturalWidth || s) - s) / 2, ((img.naturalHeight || s) - s) / 2, s, s, 0, 0, 28, 28);
+          var data = ctx.getImageData(0, 0, 28, 28).data;
+          var bins = {}, neutral = {};
+          for (var i = 0; i < data.length; i += 4) {
+            if (data[i + 3] < 160) continue;
+            var r = data[i], g = data[i + 1], b = data[i + 2];
+            var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+            var lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+            var sat = mx === 0 ? 0 : (mx - mn) / mx;
+            var key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+            var bucket = (lum > 0.94 || lum < 0.045) ? neutral : bins;
+            if (!bucket[key]) bucket[key] = { w: 0, r: 0, g: 0, b: 0 };
+            var weight = 1 + sat * 1.8;
+            bucket[key].w += weight;
+            bucket[key].r += r * weight;
+            bucket[key].g += g * weight;
+            bucket[key].b += b * weight;
+          }
+          var use = Object.keys(bins).length ? bins : neutral;
+          var best = null;
+          Object.keys(use).forEach(function (k) { if (!best || use[k].w > best.w) best = use[k]; });
+          clearTimeout(timer);
+          if (!best) { finish(null); return; }
+          finish(toneForSpine({ r: best.r / best.w, g: best.g / best.w, b: best.b / best.w }));
+        } catch (e) {
+          clearTimeout(timer);
+          finish(null);
+        }
+      };
+      img.onerror = function () { clearTimeout(timer); finish(null); };
+      img.src = url;
+    });
   };
 
   /* ============================================================
@@ -727,6 +886,27 @@
         img.onerror = function () { finish(false); };
         setTimeout(function () { finish(false); }, 3000);
         img.src = b.coverUrl;
+      });
+    });
+    return Promise.all(tasks).then(function (list) {
+      var map = {};
+      list.forEach(function (x) { if (x.img) map[x.id] = x.img; });
+      return map;
+    });
+  };
+
+  /* 책등 이미지 미리 불러오기: Map<bookId, HTMLImageElement> (spineUrl이 있는 책만) */
+  UI.loadSpineImages = function (books) {
+    var tasks = (books || []).filter(function (b) { return b.spineUrl; }).map(function (b) {
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.crossOrigin = 'anonymous';
+        var done = false;
+        function finish(ok) { if (done) return; done = true; resolve({ id: b.id, img: ok ? img : null }); }
+        img.onload = function () { finish(true); };
+        img.onerror = function () { finish(false); };
+        setTimeout(function () { finish(false); }, 3000);
+        img.src = b.spineUrl;
       });
     });
     return Promise.all(tasks).then(function (list) {

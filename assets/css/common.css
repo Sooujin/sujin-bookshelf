@@ -40,6 +40,8 @@
   --font-body: var(--serif-stack);
   --font-quote: var(--serif-stack);
   --font-ui: var(--sans-stack);
+  /* 책등 클로스 결 노이즈 타일 (32px) */
+  --spine-noise: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAFZElEQVR42l2X6XLbSBCDP5CUSN2WryTv/3J7ZRM7tiNZB/aH0a6pVZWKFDnT0weAbmEbANu97bntwTa297YF7IGej4+adxPQ5beA3vZkuwMWub8DFPvb2F8B8zwfO0lDDpmAuaSdJAHvwGD7h+21bdm+BWZAL2mew+4l2fYVuOb+BCDpLY4i6SppDhwTpG0fSQSVgbsmGwB38bqixPaXZs/XRNvb3uUr4A5YA8tmf2d7DQx539mWbEvSDngBJucBcMgGJP2yfS/pT9tI2tgeJP32h6dHSZPtLXCR9D3ZmQPnZPinpJXtGfAMHAE6YGf7NR696yOHZ9sXSa+SKp3/xqHR9lLSNQcvJWH7AvwNHIAbYCXpIGmbcwRcgB/ACeg+4vwATwfMbH8DblPvXVL3EPA9JN215xFY277LtwP2Va7m2jXgJfvnyQRd0H2TzL8nxWNKQkDjeO8Y64AftteSngNM2X5O2meJuAeusTmTNEna2T4nsxNB9ghsbI/5vQF2FXFAVusqCyvbY0NP5f4u69dZXwBWc7/InlkH/BtADKERtl/CYwOjpIukX8HJKoZOwCmH7eM0wO/g4/CxzEOu+5QN279tP0qaCGDm2TyECa04beN9iQ22H4pubW3zbJd1Y6jXxdayMpD6b0lEF+Cal7cRI8WJhaRzw+c18Cjpnzj8luv0QRTZ9hswk3QBLGmMraL8TTJXe1k2NSr0l9gMYcVg+2vzbNeIyWPsdIkY2yXdpDy97Vky1zfPKVqomBCeb5KqbaIjaSuKVsmWwCqH943mkxJ8bco0jyNDQLgtJ1V0jPH7GPwWh6bG45uKMrjp0i92sTUGN7K9yL6uQX/JcrFjXRr9Jagf4nFR5iHovW823tguTHS2HxPdbdM/iAaMTSlucx3KSeCG6lb5zIODyfYqixdZvG7QPqSmtW/9v9rfRVe+2f6SZ/vmfQX42EXpCjw3AdgEnNNCL5K2tjeSen18utS/Pq+S7iTNYud7GHIC/sphz7lOUdThE4ThaPX8ZWrbhyEPAVQxpOq3aLjdBTvLpHoINsr+NqAreZ7V3k95DD+f8vtO0ksMWtI515eAa5XO91gRRtW6qOck6ZqWfbX9M5pQavkSewwB3sX2OYZ6Sc8RqHPevUpyI7WLAO89uFnl91+SigVzSceUoo+g/UqwQ8aAp0rPlDTextisaZnV/bbNZFP6sYxA9ZmA+jBEDaZmKcciZ/U5Q8CuS1ssYB1sHyXNAiAyOOwyoPRJ+xiwnoCfceQa7GxSouqmpzh7Smu+2u4lDbbV2T4kfUN6wn02rJP+C/CUAfMK/JG0P2ddl8lpyHzwml7wlO6qlHIFvEiqqXiUZCW15f0885z/pw2bUOct0/BbajqlplPo9V3SexRxndlvCbwGB+8B6hX4IumlajqFhptQpOR2TCbG5lttu3BwE+fXwUsBex9BqyD6YGVfFK2R7JoH6wDvJMkZTKasOcbALg3mbHtVw2jk+iUaMSaYY/BV88YVeMjeWSipAbgHDpIOwFMQPGYu7DMLqlIYTq9r0o1GvADb+iOS+hdIj7Z/Z8/PpL9KsaDp5WQqHhrFWlWTaai3a/S9r0YG3NbE1LTgPhmo1l2Nap8zVsXx62dvzqxeg4akY6aXvaSnTLRKKgkoN1HRS8aiGlr69JR/co6Br5IOtp8yO6I2CwHh0LTRXQO4IQKyrN7e/HH9FKvKYrBRfWNMC99k3cb2ttRvqD8K4ey5NifqRcTpHBl+awbXSwzOgWdJ+8aJeQTuCNzmX5RsHyLHb2p4OQfeJa3jxJi0fg4nkv6Oil0CoGpUNMo5BLjzlLOm4Pfsu0SeO+D0H1a5uuw8p/ZdAAAAAElFTkSuQmCC");
   color-scheme: light;
 }
 
@@ -438,6 +440,19 @@ img { max-width: 100%; }
 }
 .field-error { font-family: var(--font-ui); font-size: 10.5px; font-weight: 500; color: var(--danger); letter-spacing: 0.01em; }
 .field-hint { font-family: var(--font-ui); font-size: 10.5px; color: var(--ink-3); }
+
+/* 표지 대표색 추천 */
+.color-suggest {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  font-family: var(--font-ui); font-size: 10.5px; color: var(--ink-2); line-height: 1.5;
+}
+.color-suggest[hidden] { display: none; }
+.color-suggest-dot {
+  flex: none; width: 12px; height: 12px;
+  background: var(--sw);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+.color-suggest b { font-weight: 600; letter-spacing: 0.03em; color: var(--ink); }
 
 .color-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .swatches { display: flex; flex-wrap: wrap; gap: 7px; }

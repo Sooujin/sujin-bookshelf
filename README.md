@@ -29,7 +29,7 @@ python3 -m http.server 8000
 |---|---|---|
 | **전체 허브** | `index.html` | 위젯 5종을 탭·데스크톱/모바일(375px) 미리보기로 확인 · 책/구절 목록 관리 · JSON 백업 · "임베드 링크 복사" |
 | **메인 패널** | `panel.html` | 예정 / 읽는 중 / 완독 3칼럼 보드 · 카드 드래그앤드롭(모바일은 카드 메뉴 `⋯`) · 제목만 입력하는 빠른 책 추가 · 오늘의 랜덤 문장 · 구절 한 줄 저장 |
-| **연간 · 전체 책장** | `shelf.html` | 퓨어 화이트 케이스 + 매트 블랙 선반 위 깊은 단행본 색 책등(높이·두께가 쪽수에 따라 달라요) · 인생작 최대 2권은 표지 정면 + 책갈피 리본(토글) · 옆에 그 해의 인덱스 목록 · 책등 클릭 시 한줄평·별점 팝오버 · 연도 필터 · **4:5 SNS 책장 이미지 PNG 저장** |
+| **연간 · 전체 책장** | `shelf.html` | 퓨어 화이트 케이스 + 매트 블랙 선반 위 **양장본 디테일 책등**(클로스 결 · 제본 곡률 빛/그림자 · 상하단 제본 밴드 · 상단 장르 마크/세로 제목/하단 저자 3단 구성 · 쪽수에 따른 두께와 미세한 판형 높이 차이 · 선반 접지 그림자) · `spineUrl`을 넣으면 책등 사진이 object-fit: cover로 덮임 · 인생작 최대 2권은 표지 정면 + 책갈피 리본(토글) · 옆에 그 해의 인덱스 목록 · 책등 클릭 시 한줄평·별점 팝오버 · 연도 필터 · **4:5 SNS 책장 이미지 PNG 저장** |
 | **단독 인용** | `quote.html` | 매거진 인용 카드 ↔ 미니멀 메모 카드 즉시 전환(책 색 자동 매칭) · 카드 클릭 시 랜덤 구절 · 구절 추가 |
 | **독서 캘린더** | `calendar.html` | 시작일~완독일(읽는 중이면 오늘까지)을 책 색 슬림 바으로 표시 · 바 호버/클릭 시 책 카드 팝오버 · 월 이동 · "오늘" |
 | **연간 독서 어워드** | `award.html` | 문학 · 비문학 · 구절 · 작가 4부문 수상작 선택(책 색 자동 매칭) · **4:5 어워드 카드 PNG 저장** |
@@ -37,7 +37,7 @@ python3 -m http.server 8000
 ### 공통 기능
 - **글꼴 테마 2종**: 세리프(Hahmlet / Gowun Batang, 기본) ↔ 고딕(Noto Sans KR) — 우측 상단 톱니(설정)
 - **화면 모드**: 라이트 / 다크 / 시스템 자동 — 설정 (선택은 `localStorage`에 저장)
-- **책 추가·수정 모달**: 제목 · 작가 · 장르 · 쪽수 · 상태 · 시작일/완독일 · 별점(0.5 단위) · 한줄평 · 표지 색(8색 팔레트/직접 선택) · 표지 이미지 URL · 인생작 체크
+- **책 추가·수정 모달**: 제목 · 작가 · 장르 · 쪽수 · 상태 · 시작일/완독일 · 별점(0.5 단위) · 한줄평 · 표지 색(8색 팔레트/직접 선택) · 표지 이미지 URL(같은 출처/CORS 허용이면 **표지 대표색을 뽑아 자동 추천**) · 책등 이미지 URL(`spineUrl`, 선택) · 인생작 체크
 - **표지 팔레트(단행본 톤 8색)**: 차콜네이비 `#1E242B` · 딥그린 `#2D4036` · 버건디 `#5E2C30` · 잉크그레이 `#3A3835` · 토프 `#8A7355` · 앤틱머스타드 `#B48A3E` · 린넨베이지 `#C9BFA9` · 오프화이트 `#EAE7DF`
 - **인생작 규칙**: 연도마다 최대 2권 (초과하면 안내 문구가 떠요) · 책등 위엔 책갈피 리본이 내려오고, 표지 앞면엔 `FAVOURITE · 인생작` 태그
 - **책등 제목**: `assets/js/common.js`의 `spineLayout`이 제목 길이에 맞춰 글자 크기와 세로 칸(열)을 계산해 잘리거나 뭉개지지 않게 표시 (HTML·4:5 이미지 동일 로직)
@@ -119,7 +119,7 @@ await BookshelfStore.init();
 - 저장 상태 구조: `{ version, books[], quotes[], awards[], meta }`
 
 ### 데이터 모델 요약
-- **book**: `id, title, author, color, coverUrl, pages, genre, status(planned|reading|finished), startDate, finishDate, rating(0~5, 0.5단위), review, favorite, createdAt`
+- **book**: `id, title, author, color, coverUrl, spineUrl, pages, genre, status(planned|reading|finished), startDate, finishDate, rating(0~5, 0.5단위), review, favorite, createdAt`
 - **quote**: `id, bookId, text, page, createdAt`
 - **award**: `id, year, category(fiction|nonfiction|quote|author), bookId | quoteId`
 
@@ -182,3 +182,11 @@ work/sujin-bookshelf-widgets/
 - 상호작용 확인: 칸반 빠른 추가·카드 메뉴, 책장 팝오버·인생작 표지 토글·연도 필터, 인용 매거진↔메모 전환, 캘린더 바 호버·월 이동·기록 있는 달 바로가기, 어워드 선택, JSON 내보내기, 설정(글꼴·다크 모드), 샘플 복원
 - PNG 내보내기(1080×1350 확인): `export_shelf_all.png`, `export_award.png`
 - 한 장 설명서 v2: `downloads/sujin-bookshelf-guide-2026-12-29/수진님의_인생책장_사용법_설명서_v2.png` — 2400×7182 (1200px 폭 · 2×), 넘침·잘림 0, 콘솔 에러 0
+
+### v3 — 양장본 책등 디테일 & `spineUrl` (검수: `qa/sujin-bookshelf-widgets/v3_qa.py`, 결과: `qa/sujin-bookshelf-widgets/v3/`)
+- 책등 두께 `38~51px`·높이 `139~160px`(쪽수 + 책별 판형 리듬), 선반 바닥 정렬 동일(각 줄 `bottom` 픽셀 일치 확인)
+- 텍스트 책등: 상단 장르 마크 · 중앙 세로 제목(영역 안 세로 중앙 정렬) · 하단 저자 · 상하단 제본 밴드(소설·문학 2줄 / 비문학 1줄) · 클로스 노이즈 결 · 제본 곡률 · 접지 그림자 — HTML·미니 책장·4:5 PNG 동일 적용
+- `spineUrl` 책등 이미지: HTML `object-fit: cover`, Canvas 중앙 크롭 동일, 로드 실패 시 타이포 책등으로 자동 복귀
+- 표지 대표색 추출: 같은 출처 테스트 이미지에서 `#1F6B6B` 추출 → 새 책에 자동 적용, 기존 책은 `이 색 적용` 버튼으로 제안만(색 유지 확인)
+- 6개 페이지 데스크톱·모바일·임베드 콘솔 에러 0, 이모지 0, 375px·900px 가로 넘침 0, 임베드 높이 682px 유지
+- 스크린샷: `d_shelf.png` · `d_index.png` · `e_shelf.png` · `m_shelf.png` · `export_shelf_all.png`(1080×1350) + 다권 테스트 `d_shelf_many.png` · `export_shelf_many.png`

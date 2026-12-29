@@ -161,13 +161,10 @@
     }
     spines.forEach(function (b) {
       var c = UI.Color.norm(b.color), ink = UI.Color.inkFor(c);
-      var h = Math.round(96 + Math.min(28, (b.pages || 220) / 12));
-      var w = Math.round(29 + Math.min(7, (b.pages || 220) / 60));
-      var padTop = b.favorite ? 20 : 11;
-      var lay = UI.spineLayout(b.title, w, h, { padTop: padTop, padBottom: 9, max: 9.5, min: 6 });
-      html += '<span class="hs-spine" style="--c:' + c + ';--c-ink:' + ink + ';--w:' + w + 'px;--h:' + h + 'px">' +
-        (b.favorite ? '<span class="hs-ribbon" aria-hidden="true"></span>' : '') +
-        UI.spineTitleHTML(lay, 'hs') + '</span>';
+      var dm = UI.spineDims(b, 0.72);
+      html += '<span class="hs-spine' + (b.favorite ? ' has-fav' : '') + (b.spineUrl ? ' has-img' : '') + '" style="--c:' + c + ';--c-ink:' + ink + ';--w:' + dm.w + 'px;--h:' + dm.h + 'px">' +
+        UI.spineInnerHTML(b, { prefix: 'hs', w: dm.w, h: dm.h, no: 0, padTop: 15, padBottom: 15, max: 9.5, min: 6, sidePad: 6, ribbon: true }) +
+      '</span>';
     });
     html += '</div><div class="hs-plank"></div>';
     els.heroShelf.innerHTML = html;
