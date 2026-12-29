@@ -232,7 +232,8 @@
   }
   UI.starsHTML = starsHTML;
 
-  /* 표지 HTML: 표지 이미지(URL)가 있으면 덮어씌우고, 없거나 실패하면 제목으로 만든 표지 */
+  /* 표지 HTML: 표지 이미지(URL)가 있으면 덮어씌우고, 없거나 실패하면 제목으로 만든 표지
+     이미지가 있으면 cover.has-img — 기본 텍스트 표지(제목·작가·안쪽 프레임)는 숨기고 사진만 보여요 */
   function coverHTML(book, sizeClass) {
     var cls = sizeClass || 'cover--sm';
     var c = Color.norm(book && book.color);
@@ -240,10 +241,12 @@
     var title = escapeHtml((book && book.title) || '제목 없음');
     var author = escapeHtml((book && book.author) || '');
     var img = '';
+    var hasImg = '';
     if (book && book.coverUrl) {
-      img = '<img class="cover-img" src="' + escapeAttr(book.coverUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">';
+      hasImg = ' has-img';
+      img = '<img class="cover-img" src="' + escapeAttr(book.coverUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove(\'has-img\');this.remove()">';
     }
-    return '<span class="cover ' + cls + '" style="--c:' + c + ';--c-ink:' + ink + '" aria-hidden="true">' +
+    return '<span class="cover ' + cls + hasImg + '" style="--c:' + c + ';--c-ink:' + ink + '" aria-hidden="true">' +
       '<span class="cover-txt"><span class="cover-title">' + title + '</span>' +
       (author ? '<span class="cover-author">' + author + '</span>' : '') +
       '</span>' + img + '</span>';
@@ -307,6 +310,24 @@
     return h >>> 0;
   }
   UI.hashStr = hashStr;
+
+  /* 책등 이미지(spineUrl) 비율에 딱 맞춘 책등 폭
+     - 높이는 책 높이(h) 그대로 두고, 폭 = 이미지 가로/세로 비율 × h  → 잘림·여백·찌그러짐 0
+     - 사진이 아주 가늘거나(가로 < 26) 아주 넓으면(가로 > 80·h/150)만 폭을 제한하고 가운데를 기준으로 cover 크롭 */
+  UI.SPINE_IMG_MIN_W = 26;   /* 높이 150px 기준 최소 폭 */
+  UI.SPINE_IMG_MAX_W = 80;   /* 높이 150px 기준 최대 폭 */
+  UI.spineImgWidth = function (ratio, h) {
+    ratio = Number(ratio);
+    if (!(ratio > 0) || !(h > 0)) return null;
+    var k = h / 150;
+    var min = UI.SPINE_IMG_MIN_W * k;
+    var max = UI.SPINE_IMG_MAX_W * k;
+    var raw = ratio * h;
+    var w = Math.max(min, Math.min(max, raw));
+    /* 0.1px 단위로 반올림해 원본 비율과 사실상 같은 상자 크기로 */
+    w = Math.round(w * 10) / 10;
+    return { w: w, exact: raw >= min - 0.05 && raw <= max + 0.05 };
+  };
 
   /* 책등 두께·높이: 쪽수에 따른 실제 두께 차이 + 책마다 미세한 판형(높이) 리듬 */
   UI.spineDims = function (book, scale) {
@@ -893,6 +914,38 @@
       list.forEach(function (x) { if (x.img) map[x.id] = x.img; });
       return map;
     });
+  };
+
+  /* 책등 이미지의 원본 가로·세로 비율 캐시: url → { w, h, ratio } | null(실패) */
+  var spineRatioCache = {};
+  UI.getSpineRatio = function (url) {
+    url = String(url || '').trim();
+    if (!url) return null;
+    return spineRatioCache.hasOwnProperty(url) ? spineRatioCache[url] : undefined;
+  };
+  /* spineUrl이 있는 책들의 이미지 비율을 미리 읽어 캐시에 채워요. (모두 끝나면 resolve) */
+  UI.loadSpineRatios = function (books) {
+    var urls = [];
+    (books || []).forEach(function (b) {
+      var u = String((b && b.spineUrl) || '').trim();
+      if (u && !spineRatioCache.hasOwnProperty(u) && urls.indexOf(u) === -1) urls.push(u);
+    });
+    return Promise.all(urls.map(function (u) {
+      return new Promise(function (resolve) {
+        var img = new Image();
+        var done = false;
+        function finish(ok) {
+          if (done) return; done = true;
+          if (ok && img.naturalWidth > 0 && img.naturalHeight > 0) spineRatioCache[u] = { w: img.naturalWidth, h: img.naturalHeight, ratio: img.naturalWidth / img.naturalHeight };
+          else spineRatioCache[u] = null;
+          resolve(spineRatioCache[u]);
+        }
+        img.onload = function () { finish(true); };
+        img.onerror = function () { finish(false); };
+        setTimeout(function () { finish(false); }, 4000);
+        img.src = u;
+      });
+    })).then(function () { return spineRatioCache; });
   };
 
   /* 책등 이미지 미리 불러오기: Map<bookId, HTMLImageElement> (spineUrl이 있는 책만) */

@@ -112,7 +112,7 @@
               '<div class="color-suggest" id="bfColorSuggest" hidden></div></div>' +
             '<div class="field span-2"><label for="bfSpine">책등 이미지 주소 <span class="opt">(선택)</span></label>' +
               '<input class="input" id="bfSpine" name="spineUrl" type="url" placeholder="https://… 세로 책등에 사진을 그대로 깔고 싶을 때" value="' + UI.escapeAttr(draft.spineUrl || '') + '">' +
-              '<div class="field-hint">비워 두면 제목·작가·장르로 만든 타이포 책등이 보여요. 주소를 넣으면 책등 전체에 사진이 덮여요.</div></div>' +
+              '<div class="field-hint">비워 두면 제목·작가·장르로 만든 타이포 책등이 보여요. 주소를 넣으면 사진의 가로:세로 비율 그대로 책등 폭이 맞춰져 잘림 없이 꽂혀요.</div></div>' +
             '<div class="field span-2"><label class="check-line" id="bfFavWrap"><input type="checkbox" id="bfFav"' + (draft.favorite ? ' checked' : '') + (draft.status === 'finished' ? '' : ' disabled') + '>' +
               '<span class="check-box" aria-hidden="true">' + UI.icon('check', 12) + '</span>' +
               '<span class="check-txt"><span class="check-mark">' + UI.icon('bookmark', 14) + '</span> 인생작으로 표시</span>' +

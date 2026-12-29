@@ -45,8 +45,10 @@
     });
     saveBtn.addEventListener('click', onSaveImage);
 
-    Store.init().then(function () { render(); });
-    Store.subscribe(function () { render(); });
+    Store.init().then(function () { return UI.loadSpineRatios(Store.getBooks()); }).then(function () { render(); });
+    Store.subscribe(function () {
+      UI.loadSpineRatios(Store.getBooks()).then(function () { render(); });
+    });
 
     if (window.ResizeObserver) {
       new ResizeObserver(function (entries) {
@@ -130,31 +132,48 @@
     '</aside>';
   }
 
-  function sectionHTML(year, books, width, seq) {
+  /* 화면 폭에 따른 책장 배치 값 — shelf.css의 미디어 쿼리와 1:1로 맞춤
+     미디어 쿼리는 창 폭(window.innerWidth) 기준이라 여기서도 window.innerWidth로 판단해요 */
+  function layoutMetrics() {
+    var vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+    var isEmbed = document.documentElement.classList.contains('is-embed');
+    if (isEmbed) {
+      if (vw <= 560) return { two: false, indexW: 0, gapW: 18, casePadX: 12, booksPadX: 2, bookGap: 2, faceW: 120 };
+      if (vw <= 700) return { two: false, indexW: 0, gapW: 22, casePadX: 14, booksPadX: 4, bookGap: 3, faceW: 126 };
+      if (vw <= 940) return { two: true, indexW: 204, gapW: 20, casePadX: 12, booksPadX: 4, bookGap: 3, faceW: 126 };
+      return { two: true, indexW: 236, gapW: 24, casePadX: 14, booksPadX: 4, bookGap: 3, faceW: 136 };
+    }
+    if (vw <= 560) return { two: false, indexW: 0, gapW: 18, casePadX: 12, booksPadX: 2, bookGap: 2, faceW: 120 };
+    if (vw <= 940) return { two: false, indexW: 0, gapW: 22, casePadX: 22, booksPadX: 6, bookGap: 3, faceW: 136 };
+    return { two: true, indexW: 312, gapW: 44, casePadX: 22, booksPadX: 6, bookGap: 3, faceW: 136 };
+  }
+
+  /* 책등 하나의 배치 크기: 책등 사진(spineUrl)이 있으면 원본 가로:세로 비율 × 높이로 폭을 딱 맞춤 */
+  function spineItem(b, seqNo) {
+    var dm = spineDims(b);
+    var w = dm.w;
+    if (b.spineUrl) {
+      var r = UI.getSpineRatio(b.spineUrl);
+      if (r && r.ratio) {
+        var fit = UI.spineImgWidth(r.ratio, dm.h);
+        if (fit) w = fit.w;
+      }
+    }
+    return { type: 'spine', book: b, w: w, h: dm.h, no: seqNo };
+  }
+
+  function sectionHTML(year, books, seq, m, avail) {
     var list = finishedByYear(books, year);
     var favs = state.faces ? list.filter(function (b) { return b.favorite; }).slice(0, 2) : [];
     var favIds = {};
     favs.forEach(function (b) { favIds[b.id] = 1; });
     var spines = list.filter(function (b) { return !favIds[b.id]; });
 
-    var isEmbed = document.documentElement.classList.contains('is-embed');
-    var twoCol = isEmbed ? (width >= 701) : (width >= 941);
-    var indexW = isEmbed ? 204 : 312;
-    var gapW = isEmbed ? 20 : 44;
-    var mainW = twoCol ? width - indexW - gapW : width;
-    var narrow = window.innerWidth <= 560;
-    var padX = narrow ? 30 : (isEmbed ? 38 : 62);
-    var avail = Math.max(180, mainW - padX);
-
     var items = [];
-    var faceW = narrow ? 120 : (isEmbed ? 126 : 136);
-    favs.forEach(function (b) { items.push({ type: 'face', book: b, w: faceW }); });
-    spines.forEach(function (b) {
-      var dm = spineDims(b);
-      items.push({ type: 'spine', book: b, w: dm.w, h: dm.h, no: list.indexOf(b) + 1 });
-    });
+    favs.forEach(function (b) { items.push({ type: 'face', book: b, w: m.faceW }); });
+    spines.forEach(function (b) { items.push(spineItem(b, list.indexOf(b) + 1)); });
 
-    var rows = pack(items, avail, 3);
+    var rows = pack(items, avail, m.bookGap);
 
     var favTotal = list.filter(function (b) { return b.favorite; }).length;
     var sub = list.length + ' Books · ' + list.length + '권 완독';
@@ -192,6 +211,16 @@
     });
   }
 
+  /* 책 줄(.shelf-books)이 케이스 안쪽을 넘어간 픽셀 수 — 0이면 잘림·넘침 없음 */
+  function rowOverflow() {
+    var max = 0;
+    stage.querySelectorAll('.shelf-books').forEach(function (row) {
+      var d = row.scrollWidth - row.clientWidth;
+      if (d > max) max = d;
+    });
+    return max;
+  }
+
   function render() {
     var books = Store.getBooks();
     var years = Store.getShelfYears();
@@ -214,7 +243,21 @@
 
     var width = stage.clientWidth || 960;
     var targetYears = state.filter === 'all' ? years : [Number(state.filter)];
-    stage.innerHTML = targetYears.map(function (y, i) { return sectionHTML(y, books, width, i + 1); }).join('');
+    var m = layoutMetrics();
+    var mainW = m.two ? width - m.indexW - m.gapW : width;
+    /* 케이스 좌우 테두리(1px×2) + 케이스 패딩 + 책 줄 패딩 + 안전 여유 2px */
+    var avail = Math.max(140, mainW - 2 - 2 * m.casePadX - 2 * m.booksPadX - 2);
+
+    /* 렌더 후 실제로 줄이 케이스 밖으로 넘치면 그만큼 줄여 다시 배치 (최대 2회) */
+    var extra = 0;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      stage.innerHTML = targetYears.map(function (y, i) {
+        return sectionHTML(y, books, i + 1, m, Math.max(140, avail - extra));
+      }).join('');
+      var over = rowOverflow();
+      if (over <= 0 || attempt === 2) break;
+      extra += over + 2;
+    }
     lastWidth = width;
     bindStage();
   }
@@ -324,15 +367,27 @@
     var top = baselineY - h;
 
     if (spineImg) {
-      // object-fit: cover 과 같은 중앙 크롭
-      var ar = spineImg.width / spineImg.height, boxAr = w / h, sw, sh, sx, sy;
-      if (ar > boxAr) { sh = spineImg.height; sw = sh * boxAr; sx = (spineImg.width - sw) / 2; sy = 0; }
-      else { sw = spineImg.width; sh = sw / boxAr; sx = 0; sy = (spineImg.height - sh) / 2; }
+      /* 실제 책등 사진: 상자 비율을 이미지 원본 비율에 맞춰 두었으므로 원본 그대로 그려요.
+         CSS와 같이 클로스 결·제본 곡률 광택·노이즈는 덮지 않고, 아주 얇은 가장자리 선만 추가 */
+      var iw = spineImg.naturalWidth || spineImg.width, ih = spineImg.naturalHeight || spineImg.height;
+      var ar = iw / ih, boxAr = w / h, sw, sh, sx, sy;
+      if (ar > boxAr) { sh = ih; sw = sh * boxAr; sx = (iw - sw) / 2; sy = 0; }
+      else { sw = iw; sh = sw / boxAr; sx = 0; sy = (ih - sh) / 2; }
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x, top, w, h); ctx.clip();
       try { ctx.drawImage(spineImg, sx, sy, sw, sh, x, top, w, h); } catch (e) {}
-    } else {
-      ctx.fillStyle = c;
-      ctx.fillRect(x, top, w, h);
+      ctx.restore();
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+      ctx.lineWidth = Math.max(1, 1 * s);
+      ctx.strokeRect(x + ctx.lineWidth / 2, top + ctx.lineWidth / 2, Math.max(0, w - ctx.lineWidth), Math.max(0, h - ctx.lineWidth));
+      ctx.restore();
+      if (book.favorite) drawRibbon(ctx, x + w - 10 * s, top - 5 * s, ink, Math.max(3, 5 * s), 19 * s);
+      return;
     }
+
+    ctx.fillStyle = c;
+    ctx.fillRect(x, top, w, h);
 
     ctx.save();
     ctx.beginPath(); ctx.rect(x, top, w, h); ctx.clip();
@@ -361,31 +416,28 @@
     gy.addColorStop(1, 'rgba(0,0,0,0.26)');
     ctx.fillStyle = gy; ctx.fillRect(x, top, w, h);
 
-    if (!spineImg) {
-      var single = UI.spineIsNonfiction(book);
-      drawSpineBands(ctx, x, top, w, h, ink, s, single);
+    var single = UI.spineIsNonfiction(book);
+    drawSpineBands(ctx, x, top, w, h, ink, s, single);
 
-      // 상단 마크 (장르 또는 번호)
-      ctx.save();
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = C.rgba(ink, 0.68);
-      ctx.font = UI.canvasFont('ui', 600, Math.max(4.5, 6.4 * s));
-      drawSpaced(ctx, UI.spineMark(book, no), x + w / 2, top + 18 * s, Math.max(0.4, 0.85 * s), 'center');
-      // 하단 저자
-      if (book.author) {
-        ctx.fillStyle = C.rgba(ink, 0.76);
-        ctx.font = UI.canvasFont('ui', 500, Math.max(4.5, 6.4 * s));
-        drawSpaced(ctx, UI.ellipsize(ctx, book.author, w - 7 * s), x + w / 2, top + h - 18 * s, Math.max(0.2, 0.35 * s), 'center');
-      }
-      ctx.restore();
-
-      drawSpineTitle(ctx, book.title, x, top, w, h, ink, 28 * s, 28 * s, s);
+    // 상단 마크 (장르 또는 번호)
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.rgba(ink, 0.68);
+    ctx.font = UI.canvasFont('ui', 600, Math.max(4.5, 6.4 * s));
+    drawSpaced(ctx, UI.spineMark(book, no), x + w / 2, top + 18 * s, Math.max(0.4, 0.85 * s), 'center');
+    // 하단 저자
+    if (book.author) {
+      ctx.fillStyle = C.rgba(ink, 0.76);
+      ctx.font = UI.canvasFont('ui', 500, Math.max(4.5, 6.4 * s));
+      drawSpaced(ctx, UI.ellipsize(ctx, book.author, w - 7 * s), x + w / 2, top + h - 18 * s, Math.max(0.2, 0.35 * s), 'center');
     }
+    ctx.restore();
+
+    drawSpineTitle(ctx, book.title, x, top, w, h, ink, 28 * s, 28 * s, s);
     ctx.restore();
 
     if (book.favorite) drawRibbon(ctx, x + w - 10 * s, top - 5 * s, ink, Math.max(3, 5 * s), 19 * s);
   }
-
   function drawFace(ctx, book, itemX, baselineY, d, img) {
     var s = d.s;
     var coverW = d.coverW, coverH = d.coverH;
@@ -458,7 +510,14 @@
           favs.forEach(function (b) { items.push({ type: 'face', book: b, w: dims.faceItemW }); });
           spines.forEach(function (b) {
             var dm = UI.spineDims(b, s);
-            items.push({ type: 'spine', book: b, w: dm.w, h: dm.h, no: list.indexOf(b) + 1 });
+            var w = dm.w;
+            /* 책등 사진은 HTML과 똑같이 원본 가로:세로 비율 × 높이로 폭을 맞춰 잘림 없이 */
+            var si = b.spineUrl ? spineImages[b.id] : null;
+            if (si && si.naturalWidth > 0 && si.naturalHeight > 0) {
+              var fit = UI.spineImgWidth(si.naturalWidth / si.naturalHeight, dm.h);
+              if (fit) w = fit.w;
+            }
+            items.push({ type: 'spine', book: b, w: w, h: dm.h, no: list.indexOf(b) + 1 });
           });
           var rows = pack(items, dims.innerW, dims.gap);
           var caseH = dims.casePadTop + rows.length * dims.rowBookH + rows.length * dims.plankH + Math.max(0, rows.length - 1) * dims.rowGap + dims.casePadBottom;

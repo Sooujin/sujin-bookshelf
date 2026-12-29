@@ -162,8 +162,16 @@
     spines.forEach(function (b) {
       var c = UI.Color.norm(b.color), ink = UI.Color.inkFor(c);
       var dm = UI.spineDims(b, 0.72);
-      html += '<span class="hs-spine' + (b.favorite ? ' has-fav' : '') + (b.spineUrl ? ' has-img' : '') + '" style="--c:' + c + ';--c-ink:' + ink + ';--w:' + dm.w + 'px;--h:' + dm.h + 'px">' +
-        UI.spineInnerHTML(b, { prefix: 'hs', w: dm.w, h: dm.h, no: 0, padTop: 15, padBottom: 15, max: 9.5, min: 6, sidePad: 6, ribbon: true }) +
+      var w = dm.w;
+      if (b.spineUrl) {
+        var r = UI.getSpineRatio(b.spineUrl);
+        if (r && r.ratio) {
+          var fit = UI.spineImgWidth(r.ratio, dm.h);
+          if (fit) w = fit.w;
+        }
+      }
+      html += '<span class="hs-spine' + (b.favorite ? ' has-fav' : '') + (b.spineUrl ? ' has-img' : '') + '" style="--c:' + c + ';--c-ink:' + ink + ';--w:' + w + 'px;--h:' + dm.h + 'px">' +
+        UI.spineInnerHTML(b, { prefix: 'hs', w: w, h: dm.h, no: 0, padTop: 15, padBottom: 15, max: 9.5, min: 6, sidePad: 6, ribbon: true }) +
       '</span>';
     });
     html += '</div><div class="hs-plank"></div>';
@@ -361,7 +369,7 @@
     renderPreviewInfo();
     loadPreview();
 
-    Store.init().then(function () {
+    Store.init().then(function () { return UI.loadSpineRatios(Store.getBooks()); }).then(function () {
       renderStats();
       renderHeroShelf();
       renderData();
@@ -370,6 +378,7 @@
       renderStats();
       renderHeroShelf();
       renderData();
+      UI.loadSpineRatios(Store.getBooks()).then(function () { renderHeroShelf(); });
       clearTimeout(previewTimer);
       previewTimer = setTimeout(loadPreview, 500);
     });

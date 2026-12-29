@@ -363,7 +363,10 @@ img { max-width: 100%; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   letter-spacing: 0.04em;
 }
-.cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 3; }
+.cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 3; display: block; }
+/* 표지 사진이 있으면 기본 타이포 표지(제목·작가·안쪽 프레임)는 숨기고 사진만 꽉 차게 보여요 */
+.cover.has-img::after { display: none; }
+.cover.has-img .cover-txt { display: none; }
 
 .cover--xs { width: 30px; height: 42px; font-size: 5.8px; }
 .cover--xs::after { display: none; }

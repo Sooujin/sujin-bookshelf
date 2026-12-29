@@ -271,15 +271,21 @@
   z-index: 6;
 }
 
-/* 책등 이미지(spineUrl): 타이포 대신 사진이 object-fit: cover 로 덮임 */
+/* 책등 이미지(spineUrl): 폭은 JS가 원본 비율×높이로 딱 맞춰 --w에 넣어요(잘림·여백 0)
+   이미지 책등에는 클로스 결·제본 곡률 광택·노이즈를 덮지 않아 흰 바탕 사진도 깨끗하고 선명하게 보여요 */
 .spine.has-img .spine-top,
 .spine.has-img .spine-author,
 .spine.has-img .spine-title,
 .spine.has-img .spine-band { display: none; }
+.spine.has-img::before {
+  background: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
 .spine-img {
   position: absolute;
   inset: 0;
   width: 100%; height: 100%;
+  display: block;
   object-fit: cover;
   object-position: center;
   border-radius: 2px 2px 0 0;
