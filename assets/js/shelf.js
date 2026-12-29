@@ -20,6 +20,7 @@
   };
 
   var stage, chipsEl, faceToggle, saveBtn;
+  var footEl, footDesktopHTML, footStackHTML;
   var lastWidth = 0;
   var resizeTimer = null;
 
@@ -33,6 +34,12 @@
     faceToggle = document.getElementById('faceToggle');
     saveBtn = document.getElementById('saveShelfBtn');
     if (!stage) return;
+
+    footEl = document.querySelector('.shelf-foot');
+    if (footEl) {
+      footDesktopHTML = footEl.innerHTML;
+      footStackHTML = '책등을 누르면 한줄평과 별점이 보입니다 <span class="dot">·</span> 인생작 표시를 켜면 인생작 책등에 책갈피 리본이 내려옵니다';
+    }
 
     faceToggle.checked = state.faces;
 
@@ -209,6 +216,183 @@
     return { type: 'spine', book: b, w: w, h: dm.h, no: seqNo };
   }
 
+  /* ============================================================
+   * 모바일 가로 북 스택(책 탑) 모드 — ≤600px 에서만
+   *   책등을 눕혀 아래(오래된 책) → 위(최근 책)로 차곡차곡 쌓은 책 탑
+   *   · 타이포 책등: 장르 · 제목 · 저자 · 하드커버 제본 밴드
+   *   · 책등 사진: 세로 사진을 rotate(-90deg)로 눕혀 spineTrim/spineTrimY 크롭 비율 그대로 꽉 차게
+   *   · 두께는 쪽수(약 26~44px), 너비·좌우 오프셋은 해시 기반(안정적)
+   * ============================================================ */
+  var STACK_MAX_W = 600;
+
+  function isStackMode() {
+    var vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+    return vw <= STACK_MAX_W;
+  }
+
+  function fmtInt(n) {
+    return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  /* 눕힌 책 한 권의 두께(px): 쪽수에 따른 자연스러운 리듬(약 26~44px) + 작은 해시 지터 */
+  function stackThickness(b) {
+    var pages = Math.max(0, Number(b && b.pages) || 220);
+    var seed = UI.hashStr((b && (b.id || b.title)) || 'book');
+    var t = 26 + Math.min(18, pages / 22);
+    t += ((seed % 5) - 2) * 0.6;
+    return Math.round(Math.max(26, Math.min(44, t)) * 10) / 10;
+  }
+
+  /* 스택 한 권 배치 값 { sw(가로 길이), sh(두께), sx(왼쪽 오프셋), photo(있으면 크롭 비율) } */
+  function stackPlacement(b, innerW) {
+    var seed = UI.hashStr((b.id || b.title || 'book') + '|stack');
+    var sh = stackThickness(b);
+    var sw = innerW * (0.76 + (seed % 19) / 100);     /* 76~94% */
+    var photo = null;
+
+    if (b.spineUrl) {
+      var r = UI.getSpineRatio(b.spineUrl);
+      if (r && r.ratio > 0) {
+        var tx = UI.normSpineTrim(b.spineTrim) / 100;
+        var ty = UI.normSpineTrimY(b.spineTrimY) / 100;
+        var w2h = r.ratio * (1 - 2 * tx) / Math.max(0.04, 1 - 2 * ty);   /* 알맹이 세로 비율(두께/길이) */
+        if (w2h > 0) {
+          var R = 1 / w2h;                           /* 눕힌 책등의 길이 / 두께 */
+          sw = sh * R;
+          var maxW = innerW * 0.94;
+          var minW = innerW * 0.58;
+          if (sw > maxW) { sw = maxW; sh = sw / R; }
+          else if (sw < minW) { sw = minW; sh = sw / R; if (sh > 54) { sh = 54; sw = sh * R; } }
+          sw = Math.round(sw * 10) / 10;
+          sh = Math.round(sh * 10) / 10;
+          photo = {
+            tx: tx, ty: ty,
+            /* 회전 전 <img> 표시 크기 — 알맹이(트림 제외)가 박스에 정확히 차도록 */
+            pw: Math.round((sh / Math.max(0.04, 1 - 2 * tx)) * 10) / 10,
+            ph: Math.round((sw / Math.max(0.04, 1 - 2 * ty)) * 10) / 10
+          };
+        }
+      }
+    }
+
+    var base = (innerW - sw) / 2;
+    var amp = Math.min(14, 6 + ((seed >>> 5) % 9));   /* ±6~14px */
+    var sign = ((seed >>> 10) & 1) ? 1 : -1;
+    var sx = base + sign * amp;
+    sx = Math.max(Math.max(0, base - 14), Math.min(Math.min(innerW - sw, base + 14), sx));
+    return { sw: sw, sh: sh, sx: Math.round(sx * 10) / 10, photo: photo };
+  }
+
+  /* 가로 타이포 책등 글자 배치: 두께에 맞는 글자 크기 → 한 줄에 안 들어가면 두 줄(두꺼운 책) 또는 저자 숨김 */
+  function stackTypeLayout(b, sw, sh, no) {
+    var fsBase = Math.min(15.5, Math.max(12, 10 + sh * 0.125));
+    var units = 0;
+    Array.from(String(b.title || '')).forEach(function (ch) {
+      if (ch === ' ') units += 0.34;
+      else if (/[\u1100-\uD7A3]/.test(ch)) units += 1;
+      else units += 0.6;
+    });
+    if (!(units > 0)) units = 1;
+    var markLen = Array.from(UI.spineMark(b, no)).length;
+    var authorLen = Array.from(String(b.author || '')).length;
+    var genreW = Math.max(18, markLen * 8.4 + 10);
+    var authorW = authorLen ? Math.min(92, authorLen * 9.2 + 10) : 0;
+    var pad = 44;                                   /* 좌우 여백 22px×2 */
+    var gaps = authorLen ? 16 : 8;
+    var avail = sw - pad - genreW - authorW - gaps;
+    var cls = '';
+    var fs = fsBase;
+
+    if (units * fsBase > avail) {
+      var fit = avail / units;
+      if (fit >= 11) {
+        fs = fit;
+      } else if (sh >= 33) {
+        var fs2 = Math.min(fsBase, (avail * 2) / units, (sh - 7) / 2.36);
+        if (fs2 >= 10.5) { fs = fs2; cls += ' is-2line'; }
+        else { cls += ' is-noauthor'; avail = sw - pad - genreW - 8; fs = Math.min(fsBase, avail / units); }
+      } else {
+        cls += ' is-noauthor';
+        avail = sw - pad - genreW - 8;
+        fs = Math.min(fsBase, avail / units);
+      }
+    }
+    fs = Math.max(10, Math.min(fsBase, fs));
+    return { fs: Math.round(fs * 100) / 100, cls: cls };
+  }
+
+  function stackItemHTML(b, idx, innerW) {
+    var c = C.norm(b.color);
+    var ink = C.inkFor(c);
+    var pl = stackPlacement(b, innerW);
+    var hasImg = !!pl.photo;
+    var cls = 'stack-book' + (hasImg ? ' has-img' : '') + (b.favorite ? ' has-fav' : '');
+    var style = '--c:' + c + ';--c-ink:' + ink + ';--sw:' + pl.sw + 'px;--sh:' + pl.sh + 'px;--sx:' + pl.sx + 'px';
+    if (hasImg) {
+      style += ';--pw:' + pl.photo.pw + 'px;--ph:' + pl.photo.ph + 'px';
+    } else {
+      var tl = stackTypeLayout(b, pl.sw, pl.sh, idx + 1);
+      cls += tl.cls;
+      style += ';--fs:' + tl.fs + 'px';
+    }
+    var label = b.title + (b.favorite ? ' (인생작)' : '') + ' — 책 정보 보기';
+    var html = '<button type="button" class="' + cls + '" data-book-id="' + esc(b.id) + '" title="' + esc(b.title) + '" aria-label="' + esc(label) + '" style="' + style + '">' +
+      '<span class="stack-typo" aria-hidden="true">' +
+        '<span class="stack-genre">' + esc(UI.spineMark(b, idx + 1)) + '</span>' +
+        '<span class="stack-title">' + esc(b.title) + '</span>' +
+        (b.author ? '<span class="stack-author">' + esc(b.author) + '</span>' : '') +
+      '</span>';
+    if (!hasImg) {
+      var single = UI.spineIsNonfiction(b) ? ' is-single' : '';
+      html += '<span class="stack-band stack-band--l' + single + '" aria-hidden="true"></span>' +
+        '<span class="stack-band stack-band--r' + single + '" aria-hidden="true"></span>';
+    } else {
+      html += '<span class="stack-media" aria-hidden="true"><img class="stack-img" src="' + UI.escapeAttr(b.spineUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="var h=this.closest(\'.has-img\');if(h)h.classList.remove(\'has-img\');this.parentNode.remove();"></span>';
+    }
+    if (b.favorite && state.faces) html += '<span class="stack-ribbon" aria-hidden="true"></span>';
+    html += '</button>';
+    return html;
+  }
+
+  function stackSummaryHTML(list) {
+    var pages = 0;
+    list.forEach(function (b) { var p = Number(b.pages); if (p > 0) pages += p; });
+    return '<b>총 ' + list.length + '권</b>' + (pages ? '<span class="dot"> · </span>' + fmtInt(pages) + 'p' : '');
+  }
+
+  /* 모바일(≤600px) 가로 북 스택 섹션 — 연도 탭·전체 탭 모두 같은 책 탑 틀 */
+  function stackSectionHTML(label, list, seq, opts) {
+    var width = stage.clientWidth || 343;
+    /* 케이스 좌우 테두리(1px×2) + 패딩(12px×2) — shelf.css의 ≤600px 케이스 패딩과 일치 */
+    var innerW = Math.max(180, width - 2 - 24);
+    var favTotal = list.filter(function (b) { return b.favorite; }).length;
+    var sub = list.length + ' Books · ' + list.length + '권 완독';
+    if (favTotal) sub += ' · 인생작 ' + favTotal + '권';
+
+    return '<section class="shelf-section shelf-section--stack" data-year="' + esc(String(opts.dataYear)) + '" aria-label="' + esc(opts.aria) + '">' +
+      '<div class="shelf-main">' +
+        '<div class="shelf-year-head">' +
+          '<span class="shelf-year-no">' + String(seq).padStart(2, '0') + '</span>' +
+          '<h2 class="shelf-year">' + esc(String(label)) + '</h2>' +
+          '<span class="shelf-year-sub">' + esc(sub) + '</span>' +
+        '</div>' +
+        '<div class="shelf-case stack-case">' +
+          '<div class="stack">' + list.map(function (b, i) { return stackItemHTML(b, i, innerW); }).join('') + '</div>' +
+          '<div class="stack-plank" aria-hidden="true"></div>' +
+          '<div class="stack-summary">' + stackSummaryHTML(list) + '</div>' +
+        '</div>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function updateFoot(stack) {
+    if (!footEl) return;
+    var mode = stack ? 'stack' : 'desktop';
+    if (footEl.dataset.mode === mode) return;
+    footEl.dataset.mode = mode;
+    footEl.innerHTML = stack ? footStackHTML : footDesktopHTML;
+  }
+
   /* 하나의 책장 섹션(제목 + 선반 줄들 + 오른쪽 인덱스) — 연도 탭과 전체 탭이 같은 틀을 씀 */
   function sectionShellHTML(label, list, items, seq, m, avail, opts) {
     var rows = pack(items, avail, m.bookGap);
@@ -322,12 +506,26 @@
       '</div>';
       var addBtn = document.getElementById('shelfEmptyAdd');
       if (addBtn) addBtn.addEventListener('click', function () { UI.openBookForm({ defaults: { status: 'finished' } }); });
+      updateFoot(isStackMode());
       lastWidth = stage.clientWidth;
       return;
     }
 
-    var width = stage.clientWidth || 960;
     var isAll = state.filter === 'all';
+
+    /* 모바일(≤600px): 가로 북 스택(책 탑) 모드 — 데스크톱은 기존 세로 책장 그대로 */
+    if (isStackMode()) {
+      stage.innerHTML = isAll
+        ? stackSectionHTML('ALL', allFinishedChrono(books), 1, { dataYear: 'all', aria: '전체 책장 — 읽은 순서대로' })
+        : stackSectionHTML(String(state.filter), finishedByYear(books, Number(state.filter)), 1, { dataYear: state.filter, aria: state.filter + '년 책장' });
+      lastWidth = stage.clientWidth;
+      updateFoot(true);
+      bindStage();
+      return;
+    }
+    updateFoot(false);
+
+    var width = stage.clientWidth || 960;
     var m = layoutMetrics();
     var mainW = m.two ? width - m.indexW - m.gapW : width;
     /* 케이스 좌우 테두리(1px×2) + 케이스 패딩 + 책 줄 패딩 + 안전 여유 2px */
