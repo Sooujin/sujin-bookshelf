@@ -74,6 +74,20 @@
     var o = hslToRgb(x.h, s, 0.62);
     return C.rgbToHex(o.r, o.g, o.b);
   }
+  /* 별점 별 팔레트 — 별 채움 = 책 메인 컬러
+     - 라이트: 책 컬러 그대로. 다만 너무 밝은 책은 흰 종이에 묻히지 않게 같은 계열로 살짝만 진하게
+     - 다크: 어두운 책 컬러는 메모지(어두운 종이)에 묻히지 않게 밝게 보정
+     - 테두리(edge): 별 윤곽과 겹치는 별 사이를 살짝 구분해 주는 얇은 선 */
+  function starPalette(hex) {
+    var c = C.norm(hex);
+    var ink = c;
+    for (var t = 0.02; t <= 0.5 && C.luminance(ink) > 0.5; t += 0.02) ink = C.mix(c, '#141412', t);
+    var edge = C.mix(ink, '#141412', 0.24);
+    var inkDark = c;
+    for (var t2 = 0.04; t2 <= 0.86 && C.luminance(inkDark) < 0.26; t2 += 0.04) inkDark = C.mix(c, '#ffffff', t2);
+    var edgeDark = C.mix(inkDark, '#141412', 0.42);
+    return { ink: ink, edge: edge, inkDark: inkDark, edgeDark: edgeDark };
+  }
 
   /* ------------------------------------------------------------
    * 독서 기간
@@ -100,10 +114,21 @@
     return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + STAR_PATH + '"/></svg>';
   }
 
+  /* 반쪽 별 — 왼쪽 절반만 책 컬러로 채우고, 오른쪽은 옅은 윤곽만 */
+  var HALF_CLIP_ID = 'calStarHalfClip';
+  function halfStarSVG() {
+    return '<svg class="mstar is-half" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<defs><clipPath id="' + HALF_CLIP_ID + '"><rect x="0" y="0" width="12.1" height="24"/></clipPath></defs>' +
+      '<path class="mstar-under" d="' + STAR_PATH + '"/>' +
+      '<path class="mstar-on" clip-path="url(#' + HALF_CLIP_ID + ')" d="' + STAR_PATH + '"/>' +
+      '</svg>';
+  }
+
   function memoHTML(book) {
     var c = C.norm(book.color);
     var pc = pastel(c);
     var dc = midTone(c);
+    var palette = starPalette(c);
     var review = String(book.review || '').replace(/\s+/g, ' ').trim();
     var rating = Math.max(0, Math.min(5, Number(book.rating) || 0));
 
@@ -115,15 +140,19 @@
       dateTxt = UI.fmtDate(book.startDate, 'md') + ' 시작 · ' + days + '일째';
     }
 
+    /* 별점 스티커 — 매긴 별점 개수만큼만(4 → ★4개, 4.5 → ★4개 + 반쪽 별 1개, 0 → 없음) */
     var stickers = '';
     if (rating > 0) {
-      var on = Math.round(rating);
+      var full = Math.floor(rating + 0.001);
+      var hasHalf = rating - full >= 0.25;
       stickers = '<span class="memo-stickers" role="img" aria-label="별점 ' + rating + '점 (5점 만점)">';
-      for (var i = 0; i < 5; i++) stickers += starSVG('mstar' + (i < on ? ' is-on' : ''));
+      for (var i = 0; i < full; i++) stickers += starSVG('mstar is-on');
+      if (hasHalf) stickers += halfStarSVG();
       stickers += '</span>';
     }
 
-    return '<div class="cal-memo__stage" style="--pc:' + pc + ';--dc:' + dc + ';--bc:' + c + '">' +
+    return '<div class="cal-memo__stage" style="--pc:' + pc + ';--dc:' + dc + ';--bc:' + c +
+      ';--sc:' + palette.ink + ';--se:' + palette.edge + ';--sc-d:' + palette.inkDark + ';--se-d:' + palette.edgeDark + '">' +
       '<span class="cal-memo__star cal-memo__star--a" aria-hidden="true">' + starSVG('') + '</span>' +
       '<span class="cal-memo__star cal-memo__star--b" aria-hidden="true">' + starSVG('') + '</span>' +
       '<span class="cal-memo__star cal-memo__star--c" aria-hidden="true">' + starSVG('') + '</span>' +

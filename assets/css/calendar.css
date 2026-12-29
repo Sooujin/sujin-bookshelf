@@ -370,7 +370,7 @@ html[data-theme="dark"] .cal-memo__note {
 .memo-edit:hover, .memo-edit:focus-visible { color: var(--memo-ink); border-bottom-color: currentColor; }
 .memo-edit:focus-visible { outline: none; }
 
-/* 별점 스티커 — 메모지 귀퉁이에 콕콕 */
+/* 별점 스티커 — 매긴 별점 개수만큼만, 책 메인 컬러로 메모지 귀퉁이에 콕콕 */
 .memo-stickers {
   position: absolute;
   right: -7px;
@@ -379,6 +379,14 @@ html[data-theme="dark"] .cal-memo__note {
   align-items: center;
   transform: rotate(7deg);
   pointer-events: none;
+  --star-ink: var(--sc, var(--bc, #A9843C));
+  --star-edge: var(--se, #141412);
+  --star-empty: rgba(27, 27, 26, 0.07);
+}
+html[data-theme="dark"] .memo-stickers {
+  --star-ink: var(--sc-d, var(--bc, #C9A35B));
+  --star-edge: var(--se-d, #F2F1EC);
+  --star-empty: rgba(242, 241, 236, 0.10);
 }
 .mstar {
   display: block;
@@ -389,19 +397,15 @@ html[data-theme="dark"] .cal-memo__note {
 }
 .mstar:first-child { margin-left: 0; }
 .mstar path {
-  fill: rgba(255, 255, 255, 0.62);
-  stroke: var(--memo-ink-3);
-  stroke-width: 1.1;
+  fill: var(--star-ink);
+  stroke: var(--star-edge);
+  stroke-width: 1.7;
   stroke-linejoin: round;
   paint-order: stroke fill;
 }
-.mstar.is-on path {
-  fill: var(--gold);
-  stroke: #FFFFFF;
-  stroke-width: 1.5;
-  paint-order: stroke fill;
-}
-html[data-theme="dark"] .mstar.is-on path { stroke: #1C1C1A; }
+/* 반쪽 별: 왼쪽 절반은 채우고 오른쪽 절반은 옅은 윤곽만 */
+.mstar.is-half .mstar-under { fill: var(--star-empty); }
+.mstar.is-half .mstar-on { fill: var(--star-ink); }
 .mstar:nth-child(odd) { transform: rotate(-12deg) translateY(-1px); }
 .mstar:nth-child(even) { transform: rotate(10deg) translateY(1px); }
 
