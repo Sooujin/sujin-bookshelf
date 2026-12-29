@@ -278,6 +278,12 @@
       el.addEventListener('click', function (e) {
         e.stopPropagation();
         var id = el.dataset.bookId;
+        /* 책등·표지·인덱스 클릭 → 감성 메모지 오버레이 (같은 책을 다시 누르면 닫기) */
+        if (typeof UI.openBookMemo === 'function') {
+          if (UI.isBookMemoOpen(id)) { UI.closeBookMemo(); return; }
+          UI.openBookMemo(el, id, { align: 'start' });
+          return;
+        }
         var current = document.querySelector('.book-popover');
         if (current && current.querySelector('[data-book-id="' + id + '"]')) {
           UI.closePopover();
@@ -286,6 +292,8 @@
         UI.openBookPop(el, id, { align: 'start' });
       });
     });
+    /* 메모지 오버레이가 열려 있으면 다시 그려진 책등/표지로 앵커를 따라가게 알려요 */
+    try { document.dispatchEvent(new CustomEvent('shelf:rendered')); } catch (e) {}
   }
 
   /* 책 줄(.shelf-books)이 케이스 안쪽을 넘어간 픽셀 수 — 0이면 잘림·넘침 없음 */
