@@ -23,6 +23,10 @@
   var lastWidth = 0;
   var resizeTimer = null;
 
+  function loadRatios(books) {
+    return Promise.all([UI.loadSpineRatios(books), UI.loadCoverRatios(books)]);
+  }
+
   function init() {
     stage = document.getElementById('shelfStage');
     chipsEl = document.getElementById('yearChips');
@@ -45,9 +49,9 @@
     });
     saveBtn.addEventListener('click', onSaveImage);
 
-    Store.init().then(function () { return UI.loadSpineRatios(Store.getBooks()); }).then(function () { render(); });
+    Store.init().then(function () { return loadRatios(Store.getBooks()); }).then(function () { render(); });
     Store.subscribe(function () {
-      UI.loadSpineRatios(Store.getBooks()).then(function () { render(); });
+      loadRatios(Store.getBooks()).then(function () { render(); });
     });
 
     if (window.ResizeObserver) {
@@ -103,7 +107,7 @@
     var c = C.norm(b.color);
     var ink = C.inkFor(c);
     if (it.type === 'face') {
-      return '<button type="button" class="book-face" data-book-id="' + esc(b.id) + '" title="' + esc(b.title) + '" aria-label="인생작 ' + esc(b.title) + ' — 책 정보 보기" style="--c-ink:' + ink + '">' +
+      return '<button type="button" class="book-face" data-book-id="' + esc(b.id) + '" title="' + esc(b.title) + '" aria-label="인생작 ' + esc(b.title) + ' — 책 정보 보기" style="--c-ink:' + ink + ';--face-w:' + it.w + 'px;--cover-w:' + it.coverW + 'px">' +
         '<span class="face-tag" aria-hidden="true">Favourite · 인생작</span>' +
         '<span class="face-cover">' + UI.coverHTML(b, 'cover--face') + '<span class="face-ribbon" aria-hidden="true"></span></span>' +
       '</button>';
@@ -138,24 +142,42 @@
     var vw = window.innerWidth || document.documentElement.clientWidth || 1024;
     var isEmbed = document.documentElement.classList.contains('is-embed');
     if (isEmbed) {
-      if (vw <= 560) return { two: false, indexW: 0, gapW: 18, casePadX: 12, booksPadX: 2, bookGap: 2, faceW: 120 };
-      if (vw <= 700) return { two: false, indexW: 0, gapW: 22, casePadX: 14, booksPadX: 4, bookGap: 3, faceW: 126 };
-      if (vw <= 940) return { two: true, indexW: 204, gapW: 20, casePadX: 12, booksPadX: 4, bookGap: 3, faceW: 126 };
-      return { two: true, indexW: 236, gapW: 24, casePadX: 14, booksPadX: 4, bookGap: 3, faceW: 136 };
+      if (vw <= 560) return { two: false, indexW: 0, gapW: 18, casePadX: 12, booksPadX: 2, bookGap: 2, faceW: 120, faceH: 192, faceCoverW: 100, faceCoverH: 140 };
+      if (vw <= 700) return { two: false, indexW: 0, gapW: 22, casePadX: 14, booksPadX: 4, bookGap: 3, faceW: 126, faceH: 196, faceCoverW: 104, faceCoverH: 144 };
+      if (vw <= 940) return { two: true, indexW: 204, gapW: 20, casePadX: 12, booksPadX: 4, bookGap: 3, faceW: 126, faceH: 196, faceCoverW: 104, faceCoverH: 144 };
+      return { two: true, indexW: 236, gapW: 24, casePadX: 14, booksPadX: 4, bookGap: 3, faceW: 136, faceH: 206, faceCoverW: 112, faceCoverH: 156 };
     }
-    if (vw <= 560) return { two: false, indexW: 0, gapW: 18, casePadX: 12, booksPadX: 2, bookGap: 2, faceW: 120 };
-    if (vw <= 940) return { two: false, indexW: 0, gapW: 22, casePadX: 22, booksPadX: 6, bookGap: 3, faceW: 136 };
-    return { two: true, indexW: 312, gapW: 44, casePadX: 22, booksPadX: 6, bookGap: 3, faceW: 136 };
+    if (vw <= 560) return { two: false, indexW: 0, gapW: 18, casePadX: 12, booksPadX: 2, bookGap: 2, faceW: 120, faceH: 192, faceCoverW: 100, faceCoverH: 140 };
+    if (vw <= 940) return { two: false, indexW: 0, gapW: 22, casePadX: 22, booksPadX: 6, bookGap: 3, faceW: 136, faceH: 206, faceCoverW: 112, faceCoverH: 156 };
+    return { two: true, indexW: 312, gapW: 44, casePadX: 22, booksPadX: 6, bookGap: 3, faceW: 136, faceH: 206, faceCoverW: 112, faceCoverH: 156 };
   }
 
-  /* 책등 하나의 배치 크기: 책등 사진(spineUrl)이 있으면 원본 가로:세로 비율 × 높이로 폭을 딱 맞춤 */
+  /* 인생작 정면 표지: 사진이 있으면 원본 가로:세로 비율에 맞춰 표지 폭을 자연스럽게 맞춤(잘림 0)
+     아주 길쭉하거나(비율 0.26 미만) 아주 가로로 넓은 사진(비율 1.13 초과)만 폭을 제한하고, 그때는 contain 으로 사방 잘림 없이 보여요 */
+  var FACE_COVER_MIN_R = 40 / 156;
+  var FACE_COVER_MAX_R = 176 / 156;
+  function faceCoverWidth(b, coverH) {
+    var k = coverH / 156;
+    var cw = 112 * k;
+    if (b.coverUrl) {
+      var r = UI.getCoverRatio(b.coverUrl);
+      if (r && r.ratio) cw = Math.max(FACE_COVER_MIN_R * coverH, Math.min(FACE_COVER_MAX_R * coverH, coverH * r.ratio));
+    }
+    return Math.round(cw * 10) / 10;
+  }
+  function faceItemSize(b, m) {
+    var cw = faceCoverWidth(b, m.faceCoverH);
+    return { coverW: cw, w: Math.round((cw + (m.faceW - m.faceCoverW)) * 10) / 10 };
+  }
+
+  /* 책등 하나의 배치 크기: 책등 사진(spineUrl)이 있으면 잘라낸 알맹이의 가로:세로 비율 × 높이로 폭을 딱 맞춤 */
   function spineItem(b, seqNo) {
     var dm = spineDims(b);
     var w = dm.w;
     if (b.spineUrl) {
       var r = UI.getSpineRatio(b.spineUrl);
       if (r && r.ratio) {
-        var fit = UI.spineImgWidth(r.ratio, dm.h, b.spineTrim);
+        var fit = UI.spineImgWidth(r.ratio, dm.h, b.spineTrim, b.spineTrimY);
         if (fit) w = fit.w;
       }
     }
@@ -170,7 +192,10 @@
     var spines = list.filter(function (b) { return !favIds[b.id]; });
 
     var items = [];
-    favs.forEach(function (b) { items.push({ type: 'face', book: b, w: m.faceW }); });
+    favs.forEach(function (b) {
+      var fs = faceItemSize(b, m);
+      items.push({ type: 'face', book: b, w: fs.w, coverW: fs.coverW });
+    });
     spines.forEach(function (b) { items.push(spineItem(b, list.indexOf(b) + 1)); });
 
     var rows = pack(items, avail, m.bookGap);
@@ -367,18 +392,18 @@
     var top = baselineY - h;
 
     if (spineImg) {
-      /* 실제 책등 사진: 상자 비율을 (spineTrim 만큼 잘라낸) 알맹이 비율에 맞춰 두었으므로
-         좌우 spineTrim% 를 잘라낸 알맹이만 그려요. CSS와 같이 클로스 결·제본 곡률 광택·노이즈는 덮지 않고,
-         아주 얇은 가장자리 선만 추가 */
+      /* 실제 책등 사진: 4면 흰 여백(spineTrim 좌우 · spineTrimY 위·아래)을 잘라낸 알맹이를
+         상자 안에 비율 그대로 'contain' 으로 그려요(상자 비율이 맞으면 꽉 차고, 극단값이면 여백만 생길 뿐 사방 잘림 0) */
       var iw = spineImg.naturalWidth || spineImg.width, ih = spineImg.naturalHeight || spineImg.height;
-      var tr = UI.normSpineTrim(book.spineTrim) / 100;
-      var srcX = iw * tr, srcW = iw * (1 - 2 * tr);
-      var ar = srcW / ih, boxAr = w / h, sw, sh, sx, sy;
-      if (ar > boxAr) { sh = ih; sw = sh * boxAr; sx = srcX + (srcW - sw) / 2; sy = 0; }
-      else { sw = srcW; sh = sw / boxAr; sx = srcX; sy = (ih - sh) / 2; }
+      var tx = UI.normSpineTrim(book.spineTrim) / 100;
+      var ty = UI.normSpineTrimY(book.spineTrimY) / 100;
+      var srcX = iw * tx, srcY = ih * ty, srcW = iw * (1 - 2 * tx), srcH = ih * (1 - 2 * ty);
+      var ar = srcW / srcH, boxAr = w / h, dw, dh, dx, dy;
+      if (ar > boxAr) { dw = w; dh = w / ar; dx = x; dy = top + (h - dh) / 2; }
+      else { dh = h; dw = h * ar; dx = x + (w - dw) / 2; dy = top; }
       ctx.save();
       ctx.beginPath(); ctx.rect(x, top, w, h); ctx.clip();
-      try { ctx.drawImage(spineImg, sx, sy, sw, sh, x, top, w, h); } catch (e) {}
+      try { ctx.drawImage(spineImg, srcX, srcY, srcW, srcH, dx, dy, dw, dh); } catch (e) {}
       ctx.restore();
       ctx.save();
       ctx.strokeStyle = 'rgba(0,0,0,0.08)';
@@ -441,10 +466,11 @@
 
     if (book.favorite) drawRibbon(ctx, x + w - 10 * s, top - 5 * s, ink, Math.max(3, 5 * s), 19 * s);
   }
-  function drawFace(ctx, book, itemX, baselineY, d, img) {
+  function drawFace(ctx, book, itemX, baselineY, it, d, img) {
     var s = d.s;
-    var coverW = d.coverW, coverH = d.coverH;
-    var coverX = itemX + (d.faceItemW - coverW) / 2;
+    var coverW = it.coverW || d.coverW, coverH = d.coverH;
+    var itemW = it.w;
+    var coverX = itemX + (itemW - coverW) / 2;
     var coverY = baselineY - coverH;
 
     // 상단 태그
@@ -452,7 +478,7 @@
     ctx.font = UI.canvasFont('ui', 600, Math.max(7, 8.5 * s));
     ctx.fillStyle = '#9A9A96';
     ctx.textBaseline = 'alphabetic';
-    drawSpaced(ctx, 'FAVOURITE · 인생작', itemX + d.faceItemW / 2, coverY - Math.max(9, 11 * s), Math.max(0.8, 1.2 * s), 'center');
+    drawSpaced(ctx, 'FAVOURITE · 인생작', itemX + itemW / 2, coverY - Math.max(9, 11 * s), Math.max(0.8, 1.2 * s), 'center');
     ctx.restore();
 
     UI.drawCoverCanvas(ctx, book, coverX, coverY, coverW, coverH, img);
@@ -510,14 +536,18 @@
           favs.forEach(function (b) { favIds[b.id] = 1; });
           var spines = list.filter(function (b) { return !favIds[b.id]; });
           var items = [];
-          favs.forEach(function (b) { items.push({ type: 'face', book: b, w: dims.faceItemW }); });
+          favs.forEach(function (b) {
+            var fw = faceCoverWidth(b, dims.coverH);
+            var itemW = Math.round((fw + (dims.faceItemW - dims.coverW)) * 10) / 10;
+            items.push({ type: 'face', book: b, w: itemW, coverW: fw });
+          });
           spines.forEach(function (b) {
             var dm = UI.spineDims(b, s);
             var w = dm.w;
-            /* 책등 사진은 HTML과 똑같이 원본 가로:세로 비율 × 높이로 폭을 맞춰 잘림 없이 */
+            /* 책등 사진은 HTML과 똑같이 잘라낸 알맹이 비율 × 높이로 폭을 맞춰 잘림 없이 */
             var si = b.spineUrl ? spineImages[b.id] : null;
             if (si && si.naturalWidth > 0 && si.naturalHeight > 0) {
-              var fit = UI.spineImgWidth(si.naturalWidth / si.naturalHeight, dm.h, b.spineTrim);
+              var fit = UI.spineImgWidth(si.naturalWidth / si.naturalHeight, dm.h, b.spineTrim, b.spineTrimY);
               if (fit) w = fit.w;
             }
             items.push({ type: 'spine', book: b, w: w, h: dm.h, no: list.indexOf(b) + 1 });
@@ -672,7 +702,7 @@
           var x = M + d.casePadX;
           row.forEach(function (it) {
             if (it.type === 'face') {
-              drawFace(ctx, it.book, x, baselineY, d, images[it.book.id]);
+              drawFace(ctx, it.book, x, baselineY, it, d, images[it.book.id]);
             } else {
               drawSpine(ctx, it.book, x, baselineY, it.w, it.h, spineImages[it.book.id], cloth, d.s, it.no);
             }

@@ -340,25 +340,31 @@
   }
   UI.hashStr = hashStr;
 
-  /* 책등 양쪽 여백 자르기(spineTrim, 0~35%) 정규화 */
+  /* 책등 흰 여백 자르기(spineTrim: 좌우, spineTrimY: 위·아래) 정규화 — 각 최대 48% */
+  UI.MAX_SPINE_TRIM = 48;
   UI.normSpineTrim = function (v) {
     var n = Number(v);
     if (!isFinite(n)) n = 0;
-    n = Math.max(0, Math.min(35, n));
+    n = Math.max(0, Math.min(UI.MAX_SPINE_TRIM, n));
     return Math.round(n * 10) / 10;
   };
+  UI.normSpineTrimY = UI.normSpineTrim;
 
   /* 책등 이미지(spineUrl) 비율에 딱 맞춘 책등 폭
-     - 높이는 책 높이(h) 그대로 두고, 폭 = 이미지 가로/세로 비율 × h  → 잘림·여백·찌그러짐 0
-     - spineTrim(%)이 있으면 양쪽을 그만큼 잘라낸 알맹이 비율(ratio × (1 - 2×trim))로 폭을 계산
-     - 사진이 아주 가늘거나(가로 < 26) 아주 넓으면(가로 > 80·h/150)만 폭을 제한하고 가운데를 기준으로 cover 크롭 */
-  UI.SPINE_IMG_MIN_W = 26;   /* 높이 150px 기준 최소 폭 */
-  UI.SPINE_IMG_MAX_W = 80;   /* 높이 150px 기준 최대 폭 */
-  UI.spineImgWidth = function (ratio, h, trim) {
+     - 높이는 책 높이(h) 그대로 두고, 폭 = 잘라낸 알맹이의 가로/세로 비율 × h → 잘림·여백·찌그러짐 0
+     - spineTrim(%) 만큼 좌우, spineTrimY(%) 만큼 위·아래를 잘라낸 알맹이 비율
+         effRatio = ratio × (1 - 2·trim) / (1 - 2·trimY)
+     - 아주 얇은 시집(정사각형 캔버스 가운데 폭 8~10%)도 정확히 꽂히도록 최소 폭 10px(높이 150 기준),
+       아주 두꺼운 벽돌책(폭 80%)까지 원본 비율 그대로 보이도록 최대 120px.
+       그 밖의 극단값(가로형 사진 등)만 클램프하고, 그때는 object-fit: contain 으로 사방 잘림 0 */
+  UI.SPINE_IMG_MIN_W = 10;   /* 높이 150px 기준 최소 폭 */
+  UI.SPINE_IMG_MAX_W = 120;  /* 높이 150px 기준 최대 폭 */
+  UI.spineImgWidth = function (ratio, h, trim, trimY) {
     ratio = Number(ratio);
     if (!(ratio > 0) || !(h > 0)) return null;
     var t = UI.normSpineTrim(trim) / 100;
-    var effRatio = ratio * (1 - 2 * t);
+    var ty = UI.normSpineTrimY(trimY) / 100;
+    var effRatio = ratio * (1 - 2 * t) / (1 - 2 * ty);
     if (!(effRatio > 0)) return null;
     var k = h / 150;
     var min = UI.SPINE_IMG_MIN_W * k;
@@ -420,12 +426,15 @@
     html += '<span class="' + p + '-band ' + p + '-band--bottom' + single + '" aria-hidden="true"></span>';
     if (book.favorite && opts.ribbon !== false) html += '<span class="' + p + '-ribbon" aria-hidden="true"></span>';
     if (book.spineUrl) {
-      /* 양쪽 흰 여백 자르기(spineTrim): 상자 폭은 알맹이 비율만큼 줄고(호출부에서 spineImgWidth),
-         이미지는 상자보다 넓게(1/(1-2t)배) 키워 좌우로 밀어 가운데 알맹이만 보이게 잘라요 */
-      var trimPct = UI.normSpineTrim(book.spineTrim);
-      var tt = trimPct / 100;
-      var fullScale = 1 / Math.max(0.05, 1 - 2 * tt);
-      var imgStyle = 'width:' + (fullScale * 100).toFixed(3) + '%;left:' + (-100 * tt * fullScale).toFixed(3) + '%';
+      /* 4면 흰 여백 자르기(spineTrim 좌우 · spineTrimY 위·아래):
+         상자 폭은 알맹이 비율만큼 줄고(호출부에서 spineImgWidth), 이미지는 상자보다 넓고·높게(1/(1-2t)배) 키워
+         가운데 알맹이만 정확히 보이게 해요. object-fit: contain 이라 클램프된 극단값에서도 잘리지 않아요 */
+      var tx = UI.normSpineTrim(book.spineTrim) / 100;
+      var ty = UI.normSpineTrimY(book.spineTrimY) / 100;
+      var fx = 1 / Math.max(0.04, 1 - 2 * tx);
+      var fy = 1 / Math.max(0.04, 1 - 2 * ty);
+      var imgStyle = 'width:' + (fx * 100).toFixed(3) + '%;height:' + (fy * 100).toFixed(3) + '%;' +
+        'left:' + (-tx * fx * 100).toFixed(3) + '%;top:' + (-ty * fy * 100).toFixed(3) + '%';
       html += '<span class="' + p + '-media" aria-hidden="true"><img class="' + p + '-img" style="' + imgStyle + '" src="' + escapeAttr(book.spineUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="var h=this.closest(\'.has-img\');if(h)h.classList.remove(\'has-img\');this.parentNode.remove();"></span>';
     }
     return html;
@@ -524,59 +533,82 @@
   /* ============================================================
    * 5-3. 책등 흰 여백 자동 감지 + 사진 직접 업로드(리사이즈·압축 data URL)
    * ============================================================ */
-  /* 캔버스 픽셀에서 좌/우 끝의 흰색·밝은 회색 여백 띠를 찾아 몇 %를 잘라낼지 계산
-     - 가장자리부터 '거의 단색 밝은 픽셀'이 92% 이상인 열을 여백으로 봄 (R,G,B >= 228 & 채도 낮음, 또는 균일한 밝은 회색)
-     - 진짜 흰 책등일 수 있으니 안쪽 글자/디자인(어둡거나 색 있는 열)에서 멈추고 1~2px 여유 마진
-     - 최대 좌우 각 35%, 남는 폭 16px 이상, 자르는 양은 좌우 대칭(spineTrim 하나) 기준 */
+  /* 캔버스 픽셀에서 4면(좌·우·위·아래)의 흰색·밝은 회색 여백 띠를 찾아 몇 %를 잘라낼지 계산
+     - 가장자리부터 '거의 단색 밝은 픽셀'이 92% 이상인 열/행을 여백으로 봄 (R,G,B >= 228 & 채도 낮음, 또는 균일한 밝은 회색, 투명 픽셀)
+     - 진짜 흰 책등일 수 있으니 안쪽 글자/디자인(어둡거나 색 있는 열/행)에서 멈추고 1~2px 여유 마진
+     - 좌우 각 최대 48%, 위·아래 각 최대 48%, 남는 폭·높이 12px 이상, 자르는 양은 양쪽 대칭(spineTrim · spineTrimY) 기준
+     - 위·아래는 좌우 여백을 뺀 가운데 알맹이 열 범위에서만 판단(흰 좌우 여백 때문에 모든 행이 흰 줄로 보이지 않게) */
   UI.analyzeSpineTrim = function (canvas) {
     try {
       var W = canvas.width, H = canvas.height;
       if (!W || !H) return null;
       var ctx = canvas.getContext('2d');
       var data = ctx.getImageData(0, 0, W, H).data;
+      var MAX = UI.MAX_SPINE_TRIM / 100;
+      function isLight(i) {
+        if (data[i + 3] < 24) return true;
+        var r = data[i], g = data[i + 1], b = data[i + 2];
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        return (mn >= 228 && (mx - mn) <= 24) || ((mx - mn) <= 10 && mn >= 205);
+      }
       var rowStep = Math.max(1, Math.floor(H / 96));
       function colMargin(x) {
         var total = 0, light = 0;
         for (var y = Math.floor(rowStep / 2); y < H; y += rowStep) {
-          var i = (y * W + x) * 4;
           total++;
-          if (data[i + 3] < 24) { light++; continue; }
-          var r = data[i], g = data[i + 1], b = data[i + 2];
-          var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-          if ((mn >= 228 && (mx - mn) <= 24) || ((mx - mn) <= 10 && mn >= 205)) light++;
+          if (isLight((y * W + x) * 4)) light++;
         }
         return total > 0 && light / total >= 0.92;
       }
-      var maxScan = Math.max(1, Math.floor(W * 0.35));
+      var colStep = Math.max(1, Math.floor(W / 96));
+      function rowMargin(y, x0, x1) {
+        var total = 0, light = 0;
+        for (var x = x0; x < x1; x += colStep) {
+          total++;
+          if (isLight((y * W + x) * 4)) light++;
+        }
+        return total > 0 && light / total >= 0.92;
+      }
+      /* ---- 좌우 ---- */
+      var maxByW = Math.max(0, Math.floor((W - 12) / 2)); /* 최소 남는 폭 12px */
+      var scanX = Math.min(Math.floor(W * MAX), maxByW);
       var left = 0;
-      while (left < maxScan && colMargin(left)) left++;
+      while (left < scanX && colMargin(left)) left++;
       var right = 0;
-      while (right < maxScan && colMargin(W - 1 - right)) right++;
+      while (right < scanX && colMargin(W - 1 - right)) right++;
       /* 가운데에 알맹이(어두운/색 있는 열)가 하나도 없으면 전부 흰 이미지 → 자르지 않음 */
-      var hasContent = false;
-      for (var x = left; x < W - right; x++) {
-        if (!colMargin(x)) { hasContent = true; break; }
-      }
-      if (!hasContent) {
-        return { leftPx: 0, rightPx: 0, leftPct: 0, rightPct: 0, trimPct: 0, width: W, height: H };
-      }
-      var margin = W >= 160 ? 2 : 1; /* 안쪽 글자/디자인을 건드리지 않는 여유 마진 1~2px */
-      var cap35 = Math.floor(W * 0.35);
-      var maxByWidth = Math.max(0, Math.floor((W - 16) / 2)); /* 최소 남는 폭 16px */
-      var leftTrim = Math.max(0, Math.min(left - margin, cap35, maxByWidth));
-      var rightTrim = Math.max(0, Math.min(right - margin, cap35, maxByWidth));
-      var symPx = Math.min(leftTrim, rightTrim);
-      var rawPct = (symPx / W) * 100;
-      var trimPct = Math.floor(rawPct * 2) / 2; /* 0.5% 단위 내림 — 더 자르지 않도록 안전하게 */
-      if (trimPct < 1) trimPct = 0;
-      var maxPctByWidth = (1 - 16 / W) * 50;
-      if (trimPct > maxPctByWidth) trimPct = Math.max(0, Math.floor(maxPctByWidth * 2) / 2);
-      if (trimPct > 35) trimPct = 35;
+      var hasContentX = false;
+      for (var x = left; x < W - right; x++) { if (!colMargin(x)) { hasContentX = true; break; } }
+      var marginX = W >= 160 ? 2 : 1; /* 안쪽 글자/디자인을 건드리지 않는 여유 마진 1~2px */
+      var leftTrim = hasContentX ? Math.min(Math.max(0, left - marginX), scanX) : 0;
+      var rightTrim = hasContentX ? Math.min(Math.max(0, right - marginX), scanX) : 0;
+      var symX = Math.min(leftTrim, rightTrim);
+      var trimPct = Math.floor((symX / W) * 1000) / 10; /* 0.1% 단위 내림 — 더 자르지 않도록 안전하게 */
+      if (trimPct < 0.5) trimPct = 0;
+      if (trimPct > UI.MAX_SPINE_TRIM) trimPct = UI.MAX_SPINE_TRIM;
+      /* ---- 위·아래 (좌우 여백을 뺀 가운데 알맹이 열 범위에서만) ---- */
+      var cx0 = symX, cx1 = W - symX;
+      if (cx1 - cx0 < 4) { cx0 = 0; cx1 = W; }
+      var maxByH = Math.max(0, Math.floor((H - 12) / 2)); /* 최소 남는 높이 12px */
+      var scanY = Math.min(Math.floor(H * MAX), maxByH);
+      var top = 0;
+      while (top < scanY && rowMargin(top, cx0, cx1)) top++;
+      var bottom = 0;
+      while (bottom < scanY && rowMargin(H - 1 - bottom, cx0, cx1)) bottom++;
+      var hasContentY = false;
+      for (var y2 = top; y2 < H - bottom; y2++) { if (!rowMargin(y2, cx0, cx1)) { hasContentY = true; break; } }
+      var marginY = H >= 160 ? 2 : 1;
+      var topTrim = hasContentY ? Math.min(Math.max(0, top - marginY), scanY) : 0;
+      var bottomTrim = hasContentY ? Math.min(Math.max(0, bottom - marginY), scanY) : 0;
+      var symY = Math.min(topTrim, bottomTrim);
+      var trimPctY = Math.floor((symY / H) * 1000) / 10;
+      if (trimPctY < 0.5) trimPctY = 0;
+      if (trimPctY > UI.MAX_SPINE_TRIM) trimPctY = UI.MAX_SPINE_TRIM;
       return {
-        leftPx: leftTrim, rightPx: rightTrim,
-        leftPct: Math.round((leftTrim / W) * 1000) / 10,
-        rightPct: Math.round((rightTrim / W) * 1000) / 10,
-        trimPct: trimPct, width: W, height: H
+        leftPx: leftTrim, rightPx: rightTrim, topPx: topTrim, bottomPx: bottomTrim,
+        leftPct: Math.round((leftTrim / W) * 1000) / 10, rightPct: Math.round((rightTrim / W) * 1000) / 10,
+        topPct: Math.round((topTrim / H) * 1000) / 10, bottomPct: Math.round((bottomTrim / H) * 1000) / 10,
+        trimPct: trimPct, trimPctY: trimPctY, width: W, height: H
       };
     } catch (e) { return null; }
   };
@@ -632,15 +664,20 @@
       var trimInfo = null;
       if (kind === 'spine') {
         trimInfo = UI.analyzeSpineTrim(cv);
-        if (trimInfo && trimInfo.leftPx !== trimInfo.rightPx) {
-          var extra = Math.abs(trimInfo.leftPx - trimInfo.rightPx);
-          if (extra > Math.max(2, Math.round(w * 0.015)) && w - extra > 16) {
-            var cropFromLeft = trimInfo.leftPx > trimInfo.rightPx ? extra : 0;
-            var newW = w - extra;
+        /* 4면 여백이 비대칭이면 넓은 쪽 초과분만 잘라 가운데로 맞춘 뒤 다시 감지 */
+        if (trimInfo) {
+          var ex = Math.abs(trimInfo.leftPx - trimInfo.rightPx);
+          var ey = Math.abs(trimInfo.topPx - trimInfo.bottomPx);
+          var cutX = (ex > Math.max(2, Math.round(w * 0.008)) && w - ex > 16) ? ex : 0;
+          var cutY = (ey > Math.max(2, Math.round(h * 0.008)) && h - ey > 16) ? ey : 0;
+          if (cutX || cutY) {
+            var cropFromLeft = (cutX && trimInfo.leftPx > trimInfo.rightPx) ? cutX : 0;
+            var cropFromTop = (cutY && trimInfo.topPx > trimInfo.bottomPx) ? cutY : 0;
+            var newW = w - cutX, newH = h - cutY;
             var cv2 = document.createElement('canvas');
-            cv2.width = newW; cv2.height = h;
-            cv2.getContext('2d', { willReadFrequently: true }).drawImage(cv, cropFromLeft, 0, newW, h, 0, 0, newW, h);
-            cv = cv2; w = newW;
+            cv2.width = newW; cv2.height = newH;
+            cv2.getContext('2d', { willReadFrequently: true }).drawImage(cv, cropFromLeft, cropFromTop, newW, newH, 0, 0, newW, newH);
+            cv = cv2; w = newW; h = newH;
             trimInfo = UI.analyzeSpineTrim(cv);
           }
         }
@@ -678,7 +715,7 @@
       var mime = dataUrl.slice(5, dataUrl.indexOf(';'));
       return {
         dataUrl: dataUrl, width: w, height: h, bytes: bytes, mime: mime,
-        trim: trimInfo ? { pct: trimInfo.trimPct, leftPct: trimInfo.leftPct, rightPct: trimInfo.rightPct } : null
+        trim: trimInfo ? { pct: trimInfo.trimPct, pctY: trimInfo.trimPctY, leftPct: trimInfo.leftPct, rightPct: trimInfo.rightPct, topPct: trimInfo.topPct, bottomPct: trimInfo.bottomPct } : null
       };
     });
   };
@@ -707,7 +744,7 @@
           UI.setSpineRatio(url, nw, nh);
           finish({
             status: 'ok', ratio: nw / nh,
-            trim: res ? { pct: res.trimPct, leftPct: res.leftPct, rightPct: res.rightPct } : { pct: 0, leftPct: 0, rightPct: 0 }
+            trim: res ? { pct: res.trimPct, pctY: res.trimPctY, leftPct: res.leftPct, rightPct: res.rightPct, topPct: res.topPct, bottomPct: res.bottomPct } : { pct: 0, pctY: 0, leftPct: 0, rightPct: 0, topPct: 0, bottomPct: 0 }
           });
         } catch (e) {
           finish({ status: 'cors' });
@@ -1237,6 +1274,47 @@
     return Promise.all(urls.map(function (u) { return UI.loadSpineRatio(u); })).then(function () { return spineRatioCache; });
   };
 
+  /* 표지 이미지의 원본 가로·세로 비율 캐시: url → { w, h, ratio } | null(실패) */
+  var coverRatioCache = {};
+  UI.getCoverRatio = function (url) {
+    url = String(url || '').trim();
+    if (!url) return null;
+    return coverRatioCache.hasOwnProperty(url) ? coverRatioCache[url] : undefined;
+  };
+  UI.setCoverRatio = function (url, w, h) {
+    url = String(url || '').trim();
+    if (!url || !(w > 0) || !(h > 0)) return null;
+    coverRatioCache[url] = { w: w, h: h, ratio: w / h };
+    return coverRatioCache[url];
+  };
+  UI.loadCoverRatio = function (url) {
+    url = String(url || '').trim();
+    if (!url) return Promise.resolve(null);
+    if (coverRatioCache.hasOwnProperty(url)) return Promise.resolve(coverRatioCache[url]);
+    return new Promise(function (resolve) {
+      var img = new Image();
+      var done = false;
+      function finish(ok) {
+        if (done) return; done = true;
+        if (ok && img.naturalWidth > 0 && img.naturalHeight > 0) coverRatioCache[url] = { w: img.naturalWidth, h: img.naturalHeight, ratio: img.naturalWidth / img.naturalHeight };
+        else coverRatioCache[url] = null;
+        resolve(coverRatioCache[url]);
+      }
+      img.onload = function () { finish(true); };
+      img.onerror = function () { finish(false); };
+      setTimeout(function () { finish(false); }, 5000);
+      img.src = url;
+    });
+  };
+  UI.loadCoverRatios = function (books) {
+    var urls = [];
+    (books || []).forEach(function (b) {
+      var u = String((b && b.coverUrl) || '').trim();
+      if (u && !coverRatioCache.hasOwnProperty(u) && urls.indexOf(u) === -1) urls.push(u);
+    });
+    return Promise.all(urls.map(function (u) { return UI.loadCoverRatio(u); })).then(function () { return coverRatioCache; });
+  };
+
   /* 책등 이미지 미리 불러오기: Map<bookId, HTMLImageElement> (spineUrl이 있는 책만) */
   UI.loadSpineImages = function (books) {
     var tasks = (books || []).filter(function (b) { return b.spineUrl; }).map(function (b) {
@@ -1270,10 +1348,11 @@
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
     if (img) {
-      var ar = img.width / img.height, boxAr = w / h, sw, sh, sx, sy;
-      if (ar > boxAr) { sh = img.height; sw = sh * boxAr; sx = (img.width - sw) / 2; sy = 0; }
-      else { sw = img.width; sh = sw / boxAr; sx = 0; sy = (img.height - sh) / 2; }
-      try { ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h); } catch (e) {}
+      /* 사방 잘림 0: 표지 이미지를 상자 안에 비율 그대로 'contain' 으로 중앙 배치 (배경은 표지 색) */
+      var ar = img.width / img.height, dw = w, dh = w / ar;
+      if (dh > h) { dh = h; dw = h * ar; }
+      var dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
+      try { ctx.drawImage(img, dx, dy, dw, dh); } catch (e) {}
     } else {
       // 책등 쪽(왼쪽) 헤어라인 힌지
       ctx.fillStyle = 'rgba(0,0,0,0.18)';

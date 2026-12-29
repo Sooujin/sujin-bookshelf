@@ -44,42 +44,42 @@
     version: SCHEMA_VERSION,
     books: [
       {
-        id: 'b1', title: '채식주의자', author: '한강', color: '#2D4036', coverUrl: '', spineUrl: '', spineTrim: 0,
+        id: 'b1', title: '채식주의자', author: '한강', color: '#2D4036', coverUrl: '', spineUrl: '', spineTrim: 0, spineTrimY: 0,
         pages: 247, genre: '문학', status: 'finished',
         startDate: '2026-01-05', finishDate: '2026-01-18',
         rating: 5, review: '욕망과 폭력이 뒤섞인 문장이 오래 남았다.', favorite: true,
         createdAt: '2026-01-18T09:00:00'
       },
       {
-        id: 'b2', title: '빅터 프랭클의 죽음의 수용소에서', author: '빅터 프랭클', color: '#1E242B', coverUrl: '', spineUrl: '', spineTrim: 0,
+        id: 'b2', title: '빅터 프랭클의 죽음의 수용소에서', author: '빅터 프랭클', color: '#1E242B', coverUrl: '', spineUrl: '', spineTrim: 0, spineTrimY: 0,
         pages: 216, genre: '인문', status: 'finished',
         startDate: '2026-06-10', finishDate: '2026-06-24',
         rating: 5, review: '고통 속에서도 의미를 고르는 힘.', favorite: true,
         createdAt: '2026-06-24T09:00:00'
       },
       {
-        id: 'b3', title: '불편한 편의점', author: '김호연', color: '#B48A3E', coverUrl: '', spineUrl: '', spineTrim: 0,
+        id: 'b3', title: '불편한 편의점', author: '김호연', color: '#B48A3E', coverUrl: '', spineUrl: '', spineTrim: 0, spineTrimY: 0,
         pages: 300, genre: '소설', status: 'finished',
         startDate: '2026-11-20', finishDate: '2026-12-03',
         rating: 4.5, review: '다정한 사람들이 모인 동네 냄새가 났다.', favorite: false,
         createdAt: '2026-12-03T09:00:00'
       },
       {
-        id: 'b4', title: '달러구트 꿈 백화점', author: '이미예', color: '#5E2C30', coverUrl: '', spineUrl: '', spineTrim: 0,
+        id: 'b4', title: '달러구트 꿈 백화점', author: '이미예', color: '#5E2C30', coverUrl: '', spineUrl: '', spineTrim: 0, spineTrimY: 0,
         pages: 304, genre: '판타지', status: 'finished',
         startDate: '2025-11-28', finishDate: '2025-12-12',
         rating: 4, review: '잠들기 전에 읽기 좋은 포근한 이야기.', favorite: false,
         createdAt: '2025-12-12T09:00:00'
       },
       {
-        id: 'b5', title: '작별인사', author: '김영하', color: '#3A3835', coverUrl: '', spineUrl: '', spineTrim: 0,
+        id: 'b5', title: '작별인사', author: '김영하', color: '#3A3835', coverUrl: '', spineUrl: '', spineTrim: 0, spineTrimY: 0,
         pages: 320, genre: '소설', status: 'reading',
         startDate: '2026-12-14', finishDate: '',
         rating: 0, review: '', favorite: false,
         createdAt: '2026-12-14T09:00:00'
       },
       {
-        id: 'b6', title: '우리가 빛의 속도로 갈 수 없다면', author: '김초엽', color: '#8A7355', coverUrl: '', spineUrl: '', spineTrim: 0,
+        id: 'b6', title: '우리가 빛의 속도로 갈 수 없다면', author: '김초엽', color: '#8A7355', coverUrl: '', spineUrl: '', spineTrim: 0, spineTrimY: 0,
         pages: 328, genre: 'SF', status: 'planned',
         startDate: '', finishDate: '',
         rating: 0, review: '', favorite: false,
@@ -156,11 +156,11 @@
     var m = String(v).match(/^\d{4}-\d{2}-\d{2}/);
     return m ? m[0] : '';
   }
-  /* 책등 양쪽 흰 여백 자르기(0~35%, 0.1% 단위) — 옛 데이터(필드 없음)는 0으로 호환 */
+  /* 책등 흰 여백 자르기(좌우 spineTrim · 위아래 spineTrimY, 각 0~48%, 0.1% 단위) — 옛 데이터(필드 없음)는 0으로 호환 */
   function clampSpineTrim(v) {
     var n = numOr(v, 0);
     if (n < 0) n = 0;
-    if (n > 35) n = 35;
+    if (n > 48) n = 48;
     return Math.round(n * 10) / 10;
   }
   function normalizeBook(b) {
@@ -173,6 +173,7 @@
       coverUrl: String((b && b.coverUrl) || '').trim(),
       spineUrl: String((b && b.spineUrl) || '').trim(),
       spineTrim: clampSpineTrim(b && b.spineTrim),
+      spineTrimY: clampSpineTrim(b && b.spineTrimY),
       pages: Math.max(0, Math.round(numOr(b && b.pages, 0))),
       genre: String((b && b.genre) || '').trim(),
       status: status,

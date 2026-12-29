@@ -363,8 +363,8 @@ img { max-width: 100%; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   letter-spacing: 0.04em;
 }
-.cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 3; display: block; }
-/* 표지 사진이 있으면 기본 타이포 표지(제목·작가·안쪽 프레임)는 숨기고 사진만 꽉 차게 보여요 */
+.cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; z-index: 3; display: block; }
+/* 표지 사진이 있으면 기본 타이포 표지(제목·작가·안쪽 프레임)는 숨기고 사진을 잘림 없이(contain) 모두 보여요 — 남는 곳은 표지 색(--c) */
 .cover.has-img::after { display: none; }
 .cover.has-img .cover-txt { display: none; }
 
@@ -800,7 +800,7 @@ img { max-width: 100%; }
 .bf-spine .spine-ch { display: block; height: calc(var(--fs, 12px) * 1.06); font-family: var(--font-display); font-weight: 600; font-size: var(--fs, 12px); line-height: 1.06; text-align: center; }
 .bf-spine.has-img .spine-top, .bf-spine.has-img .spine-author, .bf-spine.has-img .spine-title, .bf-spine.has-img .spine-band { display: none; }
 .bf-spine .spine-media { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: 2px 2px 0 0; z-index: 1; pointer-events: none; }
-.bf-spine .spine-img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: none; display: block; object-fit: cover; object-position: center; pointer-events: none; }
+.bf-spine .spine-img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; max-width: none; display: block; object-fit: contain; object-position: center; pointer-events: none; }
 
 /* ---------- 14. iframe(/embed) 최적화 ---------- */
 html.is-embed .topbar { padding: 10px 16px 8px; gap: 8px; }

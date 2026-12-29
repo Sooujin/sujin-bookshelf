@@ -6,7 +6,7 @@
  *   → 저장한 책 객체, 삭제했으면 'deleted', 취소하면 null
  *
  * 표지·책등 사진은 직접 업로드(Canvas 리사이즈·압축 data URL)하거나 주소로 넣을 수 있어요.
- * 책등 사진은 양쪽 흰 여백을 자동 감지해 잘라내고(spineTrim 0~35%), 슬라이더로 미세 조정합니다.
+ * 책등 사진은 4면(좌우·위아래) 흰 여백을 자동 감지해 잘라내고(spineTrim 좌우 0~48%, spineTrimY 위아래), 슬라이더로 좌우를 미세 조정합니다.
  */
 (function () {
   'use strict';
@@ -65,6 +65,7 @@
       coverUrl: '',
       spineUrl: '',
       spineTrim: 0,
+      spineTrimY: 0,
       pages: '',
       genre: defaults.genre || '',
       status: defaults.status || 'planned',
@@ -75,6 +76,7 @@
       favorite: false
     };
     draft.spineTrim = UI.normSpineTrim(draft.spineTrim);
+    draft.spineTrimY = UI.normSpineTrimY(draft.spineTrimY);
 
     return new Promise(function (resolve) {
       var settled = false;
@@ -159,7 +161,7 @@
                 '</div>' +
                 '<input type="file" id="bfSpineFile" accept="image/*" hidden>' +
               '</div>' +
-              '<div class="field-hint">비워 두면 제목·작가·장르로 만든 타이포 책등이 보여요. 주소를 넣거나 사진을 올리면 원본 비율 그대로 책등 폭이 맞춰지고, 양쪽 흰 여백은 자동으로 잘라내요.</div>' +
+              '<div class="field-hint">비워 두면 제목·작가·장르로 만든 타이포 책등이 보여요. 주소를 넣거나 사진을 올리면 원본 비율 그대로 책등 폭이 맞춰지고, 사방(좌우·위아래) 흰 여백은 자동으로 잘라내요.</div>' +
               '<div class="spine-edit" id="bfSpineEdit">' +
                 '<div class="spine-preview-box">' +
                   '<div class="spine-preview-stage" id="bfSpinePreview" aria-hidden="true"></div>' +
@@ -171,8 +173,8 @@
                     '<output class="spine-trim-val" id="bfSpineTrimVal" for="bfSpineTrim">0%</output>' +
                     '<button type="button" class="spine-orig" id="bfSpineOriginal" aria-pressed="false" title="켜면 원본 그대로, 다시 누르면 자른 상태로 돌아가요">원본 그대로 쓰기</button>' +
                   '</div>' +
-                  '<input type="range" class="range" id="bfSpineTrim" min="0" max="35" step="0.5" value="' + draft.spineTrim + '" aria-label="양쪽 여백 자르기 (%)">' +
-                  '<div class="spine-trim-scale" aria-hidden="true"><span>0%</span><span>35%</span></div>' +
+                  '<input type="range" class="range" id="bfSpineTrim" min="0" max="48" step="0.1" value="' + draft.spineTrim + '" aria-label="양쪽 여백 자르기 (%)">' +
+                  '<div class="spine-trim-scale" aria-hidden="true"><span>0%</span><span>48%</span></div>' +
                   '<div class="spine-trim-hint" id="bfSpineTrimHint" hidden></div>' +
                 '</div>' +
               '</div></div>' +
@@ -241,9 +243,10 @@
       var trimVal = q('#bfSpineTrimVal'), trimHint = q('#bfSpineTrimHint'), origBtn = q('#bfSpineOriginal');
 
       var coverData = null, spineData = null;
-      var spineInfo = { state: 'idle', autoPct: 0 };
+      var spineInfo = { state: 'idle', autoPct: 0, autoPctY: 0 };
       var spineTouched = !!existing;
       var savedTrimBeforeOriginal = draft.spineTrim || 0;
+      var savedTrimYBeforeOriginal = draft.spineTrimY || 0;
       var probeSeq = 0, spineProbeTimer = null;
       var coverMode = '', spineMode = '';
 
@@ -376,6 +379,7 @@
         var url = spineInput.value.trim();
         var h = 128;
         var t = url ? UI.normSpineTrim(draft.spineTrim) : 0;
+        var ty = url ? UI.normSpineTrimY(draft.spineTrimY) : 0;
         var previewBook = {
           title: titleInput.value.trim() || '제목 없음',
           author: authorInput.value.trim(),
@@ -383,13 +387,14 @@
           color: draft.color,
           favorite: false,
           spineUrl: url,
-          spineTrim: t
+          spineTrim: t,
+          spineTrimY: ty
         };
         var w;
         if (url) {
           var r = UI.getSpineRatio(url);
           var ratio = (r && r.ratio) ? r.ratio : 0.36;
-          var fit = UI.spineImgWidth(ratio, h, t);
+          var fit = UI.spineImgWidth(ratio, h, t, ty);
           w = fit ? fit.w : 44;
         } else {
           var dm = UI.spineDims(previewBook, h / 150);
@@ -402,6 +407,7 @@
         spinePreviewStage.dataset.spineW = String(w);
         spinePreviewStage.dataset.spineH = String(h);
         spinePreviewStage.dataset.trim = String(t);
+        spinePreviewStage.dataset.trimY = String(ty);
         spinePreviewStage.dataset.hasImg = url ? '1' : '0';
       }
 
@@ -471,10 +477,11 @@
         var url = spineInput.value.trim();
         var hasImg = !!url;
         var t = UI.normSpineTrim(draft.spineTrim);
+        var ty = UI.normSpineTrimY(draft.spineTrimY);
         trimRange.value = String(t);
         trimRange.disabled = !hasImg;
         trimVal.textContent = fmtPct(t);
-        var isOrig = hasImg && t === 0;
+        var isOrig = hasImg && t === 0 && ty === 0;
         origBtn.classList.toggle('is-active', isOrig);
         origBtn.setAttribute('aria-pressed', String(isOrig));
         origBtn.disabled = !hasImg;
@@ -485,16 +492,26 @@
           else if (spineInfo.state === 'failed') hint = '이미지를 불러오지 못했어요. 주소를 확인해 주세요.';
           else if (spineInfo.state === 'auto' || spineInfo.state === 'none') {
             var auto = UI.normSpineTrim(spineInfo.autoPct);
-            if (auto > 0) {
-              if (t === 0) hint = '원본 그대로예요 — 양쪽 흰 여백이 그대로 보여요.';
-              else if (Math.abs(t - auto) <= 1) hint = '양쪽 흰 여백을 각 ' + fmtPct(t) + ' 자동으로 잘라냈어요.';
-              else if (t > auto) hint = '자동 감지 ' + fmtPct(auto) + '에서 양쪽 ' + fmtPct(t) + '로 더 잘랐어요.';
-              else hint = '자동 감지 ' + fmtPct(auto) + '에서 양쪽 ' + fmtPct(t) + '로 줄였어요.';
+            var autoY = UI.normSpineTrimY(spineInfo.autoPctY);
+            var autoDesc = '';
+            if (auto > 0 && autoY > 0) autoDesc = '좌우 흰 여백 ' + fmtPct(auto) + ' · 위·아래 ' + fmtPct(autoY);
+            else if (auto > 0) autoDesc = '양쪽 흰 여백 ' + fmtPct(auto) + '씩';
+            else if (autoY > 0) autoDesc = '위·아래 흰 여백 ' + fmtPct(autoY) + '씩';
+            if ((auto > 0 || autoY > 0) && Math.abs(t - auto) <= 0.5 && Math.abs(ty - autoY) <= 0.5) {
+              hint = autoDesc + ' 자동으로 잘라냈어요.';
+            } else if (t === 0 && ty === 0) {
+              hint = (auto > 0 || autoY > 0) ? '원본 그대로예요 — 흰 여백이 그대로 보여요.' : '잘라낼 흰 여백이 없어 원본 그대로 꽂혀요.';
+            } else if (t === 0) {
+              hint = '좌우는 원본 그대로, 위·아래 흰 여백만 각 ' + fmtPct(ty) + ' 잘라냈어요.';
+            } else if (t > auto + 0.5) {
+              hint = '자동 감지(' + autoDesc + ')에서 양쪽 ' + fmtPct(t) + '로 더 잘랐어요.';
+            } else if (auto > 0 || autoY > 0) {
+              hint = '자동 감지(' + autoDesc + ')에서 양쪽 ' + fmtPct(t) + '로 줄였어요.';
             } else {
-              hint = t > 0 ? '양쪽을 ' + fmtPct(t) + ' 잘라냈어요.' : '양쪽에 잘라낼 흰 여백이 없어 원본 그대로 꽂혀요.';
+              hint = '양쪽을 ' + fmtPct(t) + ' 잘라냈어요.';
             }
           } else if (spineInfo.state === 'idle') {
-            hint = t > 0 ? '양쪽을 ' + fmtPct(t) + ' 잘라냈어요.' : '';
+            hint = t > 0 ? '양쪽을 ' + fmtPct(t) + ' 잘랐어요.' : (ty > 0 ? '위·아래를 ' + fmtPct(ty) + ' 잘랐어요.' : '');
           }
         }
         trimHint.hidden = !hint;
@@ -525,26 +542,29 @@
         var seq = ++probeSeq;
         var u = String(url || '').trim();
         if (!u) {
-          spineInfo = { state: 'idle', autoPct: 0 };
+          spineInfo = { state: 'idle', autoPct: 0, autoPctY: 0 };
           syncSpineTrimUI();
           scheduleSpinePreview();
           return;
         }
-        spineInfo = { state: 'loading', autoPct: 0 };
+        spineInfo = { state: 'loading', autoPct: 0, autoPctY: 0 };
         syncSpineTrimUI();
         UI.probeSpineTrim(u).then(function (res) {
           if (seq !== probeSeq || spineInput.value.trim() !== u) return;
           if (res.status === 'ok') {
             var pct = res.trim ? UI.normSpineTrim(res.trim.pct) : 0;
-            spineInfo = { state: pct > 0 ? 'auto' : 'none', autoPct: pct };
+            var pctY = res.trim ? UI.normSpineTrimY(res.trim.pctY) : 0;
+            spineInfo = { state: (pct > 0 || pctY > 0) ? 'auto' : 'none', autoPct: pct, autoPctY: pctY };
             if (!spineTouched) {
               draft.spineTrim = pct;
+              draft.spineTrimY = pctY;
               if (pct > 0) savedTrimBeforeOriginal = pct;
+              if (pctY > 0) savedTrimYBeforeOriginal = pctY;
             }
           } else if (res.status === 'cors') {
-            spineInfo = { state: 'cors', autoPct: 0 };
+            spineInfo = { state: 'cors', autoPct: 0, autoPctY: 0 };
           } else if (res.status === 'failed' || res.status === 'timeout') {
-            spineInfo = { state: 'failed', autoPct: 0 };
+            spineInfo = { state: 'failed', autoPct: 0, autoPctY: 0 };
           }
           syncSpineUI();
           scheduleSpinePreview();
@@ -557,11 +577,14 @@
           spineData = { w: res.width, h: res.height, bytes: res.bytes };
           UI.setSpineRatio(res.dataUrl, res.width, res.height);
           var pct = res.trim ? UI.normSpineTrim(res.trim.pct) : 0;
+          var pctY = res.trim ? UI.normSpineTrimY(res.trim.pctY) : 0;
           draft.spineTrim = pct;
+          draft.spineTrimY = pctY;
           savedTrimBeforeOriginal = pct;
+          savedTrimYBeforeOriginal = pctY;
           spineTouched = true;
           probeSeq++;
-          spineInfo = { state: pct > 0 ? 'auto' : 'none', autoPct: pct };
+          spineInfo = { state: (pct > 0 || pctY > 0) ? 'auto' : 'none', autoPct: pct, autoPctY: pctY };
           syncSpineUI();
           scheduleSpinePreview();
         }).catch(function (err) {
@@ -580,8 +603,10 @@
         spineInput.value = '';
         spineData = null;
         draft.spineTrim = 0;
+        draft.spineTrimY = 0;
         savedTrimBeforeOriginal = 0;
-        spineInfo = { state: 'idle', autoPct: 0 };
+        savedTrimYBeforeOriginal = 0;
+        spineInfo = { state: 'idle', autoPct: 0, autoPctY: 0 };
         spineTouched = false;
         lastProbedSpineUrl = null;
         syncSpineUI();
@@ -594,17 +619,18 @@
         spineTouched = false;
         spineData = null;
         draft.spineTrim = 0;
+        draft.spineTrimY = 0;
         clearTimeout(spineProbeTimer);
         if (!u) {
           probeSeq++;
-          spineInfo = { state: 'idle', autoPct: 0 };
+          spineInfo = { state: 'idle', autoPct: 0, autoPctY: 0 };
           lastProbedSpineUrl = null;
           syncSpineUI();
           scheduleSpinePreview();
           return;
         }
         if (u !== lastProbedSpineUrl) {
-          spineInfo = { state: 'loading', autoPct: 0 };
+          spineInfo = { state: 'loading', autoPct: 0, autoPctY: 0 };
           syncSpineUI();
           scheduleSpinePreview();
           /* 외부 주소도 비율만큼은 바로 읽어 미리보기 폭을 실제 비율로 */
@@ -632,14 +658,19 @@
       origBtn.addEventListener('click', function () {
         if (!spineInput.value.trim()) return;
         var cur = UI.normSpineTrim(draft.spineTrim);
+        var curY = UI.normSpineTrimY(draft.spineTrimY);
         spineTouched = true;
-        if (cur > 0) {
+        if (cur > 0 || curY > 0) {
           savedTrimBeforeOriginal = cur;
+          savedTrimYBeforeOriginal = curY;
           draft.spineTrim = 0;
+          draft.spineTrimY = 0;
         } else {
           var back = savedTrimBeforeOriginal > 0 ? savedTrimBeforeOriginal : UI.normSpineTrim(spineInfo.autoPct);
-          if (back > 0) {
+          var backY = savedTrimYBeforeOriginal > 0 ? savedTrimYBeforeOriginal : UI.normSpineTrimY(spineInfo.autoPctY);
+          if (back > 0 || backY > 0) {
             draft.spineTrim = back;
+            draft.spineTrimY = backY;
           } else {
             UI.toast('자동으로 잘라낼 흰 여백이 없어요. 슬라이더로 직접 잘라 보세요.');
             return;
@@ -686,6 +717,7 @@
           coverUrl: coverUrlVal,
           spineUrl: spineUrlVal,
           spineTrim: spineUrlVal ? UI.normSpineTrim(draft.spineTrim) : 0,
+          spineTrimY: spineUrlVal ? UI.normSpineTrimY(draft.spineTrimY) : 0,
           favorite: favorite
         };
         if (favorite && Store.isFavoriteLimitReached(payload, existing ? existing.id : null)) {
