@@ -131,6 +131,9 @@
               '</div></div>' +
             '<div class="field span-2"><label for="bfReview">한줄평</label>' +
               '<textarea class="textarea" id="bfReview" name="review" rows="2" maxlength="240" placeholder="이 책을 한 문장으로 남긴다면?">' + UI.escape(draft.review) + '</textarea></div>' +
+            '<div class="field span-2"><label for="bfFullReview">긴 후기 · 독후감 <span class="opt">(글자 수 제한 없음)</span></label>' +
+              '<textarea class="textarea textarea--long" id="bfFullReview" name="fullReview" rows="6" placeholder="책을 읽고 든 생각을 마음껏 적어 보세요. 길게 써도 노션 책 페이지 본문에 그대로 저장돼요.">' + UI.escape(draft.fullReview || '') + '</textarea>' +
+              '<div class="field-hint">한줄평은 메모지·카드에, 긴 후기는 이 칸에 따로 저장돼요. 노션에서는 책 페이지 본문 ‘📖 긴 후기’에 들어가요.</div></div>' +
             '<div class="field span-2"><label for="bfColorLabel">표지 색</label>' +
               '<div class="color-row">' +
                 '<div class="swatches" id="bfSwatches" role="group" aria-labelledby="bfColorLabel">' +
@@ -230,7 +233,7 @@
 
       var q = function (sel) { return body.querySelector(sel); };
       var titleInput = q('#bfTitle'), authorInput = q('#bfAuthor'), genreInput = q('#bfGenre'), pagesInput = q('#bfPages');
-      var startInput = q('#bfStart'), finishInput = q('#bfFinish'), reviewInput = q('#bfReview'), coverInput = q('#bfCover');
+      var startInput = q('#bfStart'), finishInput = q('#bfFinish'), reviewInput = q('#bfReview'), fullReviewInput = q('#bfFullReview'), coverInput = q('#bfCover');
       var spineInput = q('#bfSpine'), colorSuggest = q('#bfColorSuggest');
       var colorInput = q('#bfColor'), favInput = q('#bfFav');
       var colorTouched = false, suggestHex = null, colorTimer = null;
@@ -685,6 +688,8 @@
         titleInput.classList.remove('is-invalid');
       }
 
+      var saving = false;
+
       function submit(handle) {
         clearErrors();
         var title = titleInput.value.trim();
@@ -713,6 +718,7 @@
           finishDate: finishDate,
           rating: Number(draft.rating) || 0,
           review: reviewInput.value.trim(),
+          fullReview: fullReviewInput ? fullReviewInput.value.replace(/\s+$/, '') : '',
           color: UI.Color.norm(draft.color),
           coverUrl: coverUrlVal,
           spineUrl: spineUrlVal,
@@ -725,17 +731,40 @@
           favInput.focus();
           return;
         }
-        var saved;
-        if (existing) saved = Store.updateBook(existing.id, payload);
-        else saved = Store.addBook(payload);
-        var sr = Store.lastSaveResult || { ok: true };
-        if (!saved || sr.ok === false) {
-          UI.toast(sr.quota ? '저장 공간이 부족해요. 오래된 사진이나 안 쓰는 책을 정리해 주세요' : '저장하지 못했어요. 잠시 후 다시 시도해 주세요.', 3800);
-          return;
+        if (saving) return;
+        saving = true;
+        var saveBtn = handle && handle.el ? handle.el.querySelector('.modal-foot-actions .btn-primary') : null;
+        if (saveBtn) saveBtn.disabled = true;
+        function finishSave() { saving = false; if (saveBtn) saveBtn.disabled = false; }
+
+        /* 사진(data:image/...)은 먼저 Worker KV에 올려 짧은 주소로 바꾼 뒤 저장 (노션 URL 길이 제한 해결 · 4:5 PNG CORS 유지) */
+        var uploadStep = Promise.resolve();
+        if (Store.uploadImage && (isDataImageUrl(coverUrlVal) || isDataImageUrl(spineUrlVal))) {
+          uploadStep = Promise.all([
+            isDataImageUrl(coverUrlVal) ? Store.uploadImage(coverUrlVal) : Promise.resolve(coverUrlVal),
+            isDataImageUrl(spineUrlVal) ? Store.uploadImage(spineUrlVal) : Promise.resolve(spineUrlVal)
+          ]).then(function (urls) {
+            payload.coverUrl = urls[0] || '';
+            payload.spineUrl = urls[1] || '';
+          });
         }
-        if (existing) UI.toast('『' + saved.title + '』 정보를 수정했어요.');
-        else UI.toast('『' + saved.title + '』 을(를) 책장에 추가했어요.');
-        done(saved, modal);
+        uploadStep.then(function () {
+          var saved;
+          if (existing) saved = Store.updateBook(existing.id, payload);
+          else saved = Store.addBook(payload);
+          var sr = Store.lastSaveResult || { ok: true };
+          finishSave();
+          if (!saved || sr.ok === false) {
+            UI.toast(sr.quota ? '저장 공간이 부족해요. 오래된 사진이나 안 쓰는 책을 정리해 주세요' : '저장하지 못했어요. 잠시 후 다시 시도해 주세요.', 3800);
+            return;
+          }
+          if (existing) UI.toast('『' + saved.title + '』 정보를 수정했어요.');
+          else UI.toast('『' + saved.title + '』 을(를) 책장에 추가했어요.');
+          done(saved, modal);
+        }).catch(function () {
+          finishSave();
+          UI.toast('사진을 서버에 올리지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.', 3800);
+        });
       }
 
       q('#bfForm').addEventListener('submit', function (e) { e.preventDefault(); submit(modal); });

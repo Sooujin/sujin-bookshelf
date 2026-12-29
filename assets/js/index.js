@@ -216,7 +216,7 @@
     var c = UI.Color.norm(b.color);
     return '<div class="quote-row" data-quote-id="' + esc(q.id) + '">' +
       '<div class="qr-main"><div class="qr-text">' + esc(q.text) + '</div>' +
-      '<div class="qr-sub"><span class="qr-dot" style="--qc:' + c + '" aria-hidden="true"></span><span>' + esc(b.title) + (b.author ? ' · ' + esc(b.author) : '') + (q.page ? ' · p.' + q.page : '') + '</span></div></div>' +
+      '<div class="qr-sub"><span class="qr-dot" style="--qc:' + c + '" aria-hidden="true"></span><span>' + esc(b.title) + (b.author ? ' · ' + esc(b.author) : '') + (UI.quotePageLabel(q.page) ? ' · ' + esc(UI.quotePageLabel(q.page)) : '') + '</span></div></div>' +
       '<div class="row-btns">' +
         '<button type="button" class="row-btn" data-act="edit" aria-label="구절 수정" title="수정">' + UI.icon('edit', 14) + '</button>' +
         '<button type="button" class="row-btn is-danger" data-act="del" aria-label="구절 삭제" title="삭제">' + UI.icon('trash', 14) + '</button>' +
@@ -311,6 +311,10 @@
 
   function importJSONFile(file) {
     if (!file) return;
+    if (Store.isRemote && Store.isRemote()) {
+      UI.toast('노션 실시간 동기화 중에는 JSON 가져오기를 쓸 수 없어요. 노션 DB가 원본이에요.', 3600);
+      return;
+    }
     file.text().then(function (text) {
       return UI.confirm({
         title: '가져온 데이터로 바꿀까요?',

@@ -338,7 +338,10 @@
     });
 
     Store.init().then(function () { renderAll(); });
-    Store.subscribe(function () { renderAll(); });
+    Store.subscribe(function (st, ev) {
+      if (ev && ev.type === 'quote:update' && ev.detail && ev.detail.reconciled && currentQuoteId === ev.detail.fromId) currentQuoteId = ev.detail.id;
+      renderAll();
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);

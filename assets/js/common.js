@@ -155,17 +155,22 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0F0F0E' : '#FFFFFF');
   }
+  function pushSettings(partial) {
+    try { if (window.BookshelfStore && window.BookshelfStore.pushSettings) window.BookshelfStore.pushSettings(partial); } catch (e) {}
+  }
   function setFont(f) {
     f = (f === 'gothic') ? 'gothic' : 'serif';
     lsSet(LS_FONT, f);
     applyFont(f);
     try { document.dispatchEvent(new CustomEvent('bookshelf:themechange', { detail: { font: f, mode: getMode(), theme: document.documentElement.dataset.theme } })); } catch (e) {}
+    pushSettings({ font: f });
   }
   function setMode(m) {
     if (m !== 'light' && m !== 'dark') m = 'auto';
     lsSet(LS_MODE, m);
     applyMode(m);
     try { document.dispatchEvent(new CustomEvent('bookshelf:themechange', { detail: { font: getFont(), mode: m, theme: document.documentElement.dataset.theme } })); } catch (e) {}
+    pushSettings({ mode: m });
   }
   UI.getFont = getFont;
   UI.getMode = getMode;
@@ -193,7 +198,18 @@
     lsSet(LS_TITLE, clean);
     applyShelfTitle();
     try { document.dispatchEvent(new CustomEvent('bookshelf:titlechange', { detail: { title: getShelfTitle() } })); } catch (e) {}
+    pushSettings({ title: clean });
   }
+
+  /* 구절 쪽수 표시 도우미: '123-125' → 'p. 123-125'
+     이미 'p.' 가 붙어 있으면 중복으로 붙이지 않고, 빈 값·옛 0 은 표시하지 않음 */
+  UI.quotePageLabel = function (page) {
+    var s = String(page === null || page === undefined ? '' : page).trim();
+    if (!s || s === '0') return '';
+    s = s.replace(/^p\.\s*/i, '').replace(/^p\s+/i, '').trim();
+    if (!s) return '';
+    return 'p. ' + s;
+  };
   UI.DEFAULT_SHELF_TITLE = DEFAULT_SHELF_TITLE;
   UI.getShelfTitle = getShelfTitle;
   UI.setShelfTitle = setShelfTitle;
@@ -1001,6 +1017,10 @@
       '<div class="seg seg--font" role="group" aria-label="글꼴 테마">' + fontBtn('gothic', '고딕', '가') + fontBtn('serif', '세리프', '가') + '</div></div>' +
       '<div class="set-group"><div class="set-label">Appearance · 화면</div>' +
       '<div class="seg seg--mode" role="group" aria-label="화면 모드">' + modeBtn('light', '라이트', 'sun') + modeBtn('dark', '다크', 'moon') + modeBtn('auto', '자동', 'monitor') + '</div></div>' +
+      '<div class="set-group set-sync"><div class="set-label">Sync · 동기화</div>' +
+        '<div class="sync-line"><span class="sync-dot" data-sync-dot></span><span class="sync-text" data-sync-text>확인 중…</span></div>' +
+        '<div class="sync-foot"><span class="sync-meta" data-sync-meta>마지막 동기화 —</span>' +
+        '<button type="button" class="link-btn sync-now" data-sync-now>' + UI.icon('refresh', 12) + ' 지금 새로고침</button></div></div>' +
       '<div class="set-foot"><button type="button" class="link-btn" data-reset-demo>' + UI.icon('refresh', 13) + ' 샘플 데이터로 되돌리기</button></div>' +
       '</div>';
   }
@@ -1010,12 +1030,58 @@
       UI.closePopover();
       return;
     }
+    var onSyncEvent = null;
     UI.showPopover(trigger, settingsHTML(), {
       className: 'settings-pop',
       align: 'end',
+      onClose: function () {
+        if (onSyncEvent) {
+          window.removeEventListener('bookshelf:syncstate', onSyncEvent);
+          window.removeEventListener('bookshelf:synced', onSyncEvent);
+        }
+      },
       onMount: function (el, handle) {
         var titleInput = el.querySelector('#setShelfTitle');
         var resetTitleBtn = el.querySelector('[data-reset-title]');
+        /* ---------- 동기화 상태 표시 ---------- */
+        var syncDot = el.querySelector('[data-sync-dot]');
+        var syncText = el.querySelector('[data-sync-text]');
+        var syncMeta = el.querySelector('[data-sync-meta]');
+        var syncNowBtn = el.querySelector('[data-sync-now]');
+        function fmtSyncTime(iso) {
+          if (!iso) return '—';
+          var d = new Date(iso);
+          if (isNaN(d.getTime())) return '—';
+          return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+        }
+        function refreshSyncUI() {
+          var S = window.BookshelfStore;
+          var st = (S && S.getSyncState) ? S.getSyncState() : { status: 'idle', lastSyncedAt: null };
+          var status = st.status || 'idle';
+          var label = 'Notion 실시간 연결됨';
+          if (!S || !S.isRemote || !S.isRemote()) label = '로컬 저장 모드';
+          else if (status === 'syncing') label = '동기화 중…';
+          else if (status === 'error') label = '노션 연결 끊김 · 로컬 저장 중';
+          else if (status === 'idle') label = 'Notion 연결 준비 중…';
+          if (syncDot) syncDot.className = 'sync-dot is-' + status;
+          if (syncText) syncText.textContent = label;
+          if (syncMeta) syncMeta.textContent = '마지막 동기화 ' + fmtSyncTime(st.lastSyncedAt);
+        }
+        function onSyncEventFn() { refreshSyncUI(); }
+        onSyncEvent = onSyncEventFn;
+        window.addEventListener('bookshelf:syncstate', onSyncEvent);
+        window.addEventListener('bookshelf:synced', onSyncEvent);
+        refreshSyncUI();
+        if (syncNowBtn) {
+          syncNowBtn.addEventListener('click', function () {
+            if (!window.BookshelfStore || !window.BookshelfStore.syncNow) return;
+            syncNowBtn.disabled = true;
+            window.BookshelfStore.syncNow().then(function () {
+              syncNowBtn.disabled = false;
+              refreshSyncUI();
+            });
+          });
+        }
         function syncResetTitle() {
           if (!resetTitleBtn) return;
           resetTitleBtn.hidden = getShelfTitle() === DEFAULT_SHELF_TITLE && String(titleInput ? titleInput.value : '').trim() !== '';
@@ -1052,6 +1118,10 @@
           }
           if (e.target.closest('[data-reset-demo]')) {
             handle.close();
+            if (window.BookshelfStore && window.BookshelfStore.isRemote && window.BookshelfStore.isRemote()) {
+              UI.toast('노션 실시간 동기화 중에는 샘플 데이터로 되돌릴 수 없어요. 노션 DB가 원본이에요.', 3600);
+              return;
+            }
             UI.confirm({
               title: '샘플 데이터로 되돌릴까요?',
               message: '지금까지 추가·수정한 책과 구절, 어워드가 모두 지워지고 처음 예시 데이터(책 6권 · 구절 8개 · 어워드 4개)로 돌아가요.',

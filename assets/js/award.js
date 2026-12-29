@@ -99,7 +99,7 @@
           '<blockquote class="aw-quote-text">' + esc(data.quote.text) + '</blockquote>' +
           '<div class="aw-quote-meta"><b>' + esc(data.book.title) + '</b>' +
             (data.book.author ? ' · ' + esc(data.book.author) : '') +
-            (data.quote.page ? ' <span>p. ' + data.quote.page + '</span>' : '') +
+            (UI.quotePageLabel(data.quote.page) ? ' <span>' + esc(UI.quotePageLabel(data.quote.page)) + '</span>' : '') +
           '</div>' +
         '</div>';
         note = data.book.review ? esc(data.book.review) : '';
@@ -163,7 +163,7 @@
           selected: !!(current && current.quoteId === q.id),
           html: '<span class="pick-swatch" style="--pc:' + C.norm(b.color) + '" aria-hidden="true"></span>' +
             '<span class="pick-words"><span class="pick-quote">' + esc(q.text) + '</span>' +
-            '<span class="pick-sub">' + esc(b.title) + (b.author ? ' · ' + esc(b.author) : '') + (q.page ? ' · p. ' + q.page : '') + '</span></span>' +
+            '<span class="pick-sub">' + esc(b.title) + (b.author ? ' · ' + esc(b.author) : '') + (UI.quotePageLabel(q.page) ? ' · ' + esc(UI.quotePageLabel(q.page)) : '') + '</span></span>' +
             '<span class="pick-check" aria-hidden="true">' + UI.icon('check', 13) + '</span>'
         });
       });
@@ -420,7 +420,7 @@
           var metaY = qTop + (qLines.length - 1) * qlh + 44;
           ctx.font = UI.canvasFont('ui', 500, 15);
           ctx.fillStyle = '#686866';
-          var metaTxt = data.book.title + (data.book.author ? ' · ' + data.book.author : '') + (data.quote.page ? '   p. ' + data.quote.page : '');
+          var metaTxt = data.book.title + (data.book.author ? ' · ' + data.book.author : '') + (UI.quotePageLabel(data.quote.page) ? '   ' + UI.quotePageLabel(data.quote.page) : '');
           ctx.fillText(UI.ellipsize(ctx, metaTxt, colW - 8), qx, metaY);
           drawNote(b.review, x + 2, colW - 4);
         } else if (cat.key === 'author') {

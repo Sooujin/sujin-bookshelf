@@ -83,7 +83,18 @@ https://<아이디>.github.io/<저장소>/award.html?embed=1       ← 연간 �
 
 ---
 
-## 4. 데이터 저장 · 백업 · 나중에 노션 API 연결
+## 4. 데이터 저장 · 백업 · 노션 실시간 동기화
+
+### 노션 실시간 동기화 (Cloudflare Worker · 2026-12-29)
+- GitHub Pages 위젯 5종 ↔ **Cloudflare Worker** `https://sujin-bookshelf-api.sooujin.workers.dev` ↔ **노션 DB 3개**(`📚 책 목록` · `✍️ 인상 깊은 구절` · `🏆 연간 독서 어워드`)가 양방향으로 동기화됩니다.
+- 앱을 열면 `localStorage` 캐시로 **즉시 렌더(0ms)** → 백그라운드에서 `GET /api/data` 로 최신 노션 데이터를 받아 자동 갱신(`window` 의 `bookshelf:synced` 이벤트 → 열린 화면 즉시 리렌더).
+- 책·구절·어워드·책장 제목 추가/수정/삭제는 **낙관적 UI 반영 + 즉시 Worker API 호출** → 실패하면 토스트 안내 후 자동 롤백.
+- 사진(data URL)은 `POST /api/images` 로 Worker KV(`BOOKSHELF_IMAGES`)에 올려 `…/api/img/<id>` 짧은 주소로 노션에 저장 → 노션 URL 길이 제한·4:5 PNG 내보내기 CORS 문제 해결.
+- `⚙ 설정` 팝오버에 **Sync · 동기화** 상태(Notion 실시간 연결됨 / 마지막 동기화 시각 / 지금 새로고침) 표시. 책장 제목·글꼴·화면 모드·인용 디자인은 KV `settings` 로 기기 간 공유.
+- **긴 후기(`fullReview`)**: 책 추가·수정 모달의 `한줄평` 아래 **글자 수 제한 없는 긴 후기/독후감** 칸 → 노션 책 페이지 본문에 `📖 긴 후기` 제목 + 문단 블록(한 줄 = 한 문단, 1,900자 단위 청크)으로 저장되고, 읽을 때는 본문 블록에서 다시 합쳐 옵니다(노션에서 직접 읽고 고쳐도 됨).
+- **구절 연속 페이지**: 구절 쪽수는 문자열(`123-125`, `123~125`, `12, 15`) 그대로 저장·표시(`p. 123-125` — 이미 `p.` 가 있으면 중복으로 붙이지 않음). 노션 `인상 깊은 구절` DB에는 `쪽수`(rich_text) 속성으로 저장.
+- 비밀 키(노션 토큰 등)는 이 저장소에 **한 글자도 포함되지 않고**, 공개 Worker 주소만 들어 있습니다. Worker 소스·배포 스크립트는 Public 저장소 바깥(`work/sujin-bookshelf-api/`)에 있습니다.
+
 
 ### 저장 위치
 - 키: `sujin-bookshelf:v1` (브라우저 `localStorage`)
@@ -121,8 +132,8 @@ await BookshelfStore.init();
 - 저장 상태 구조: `{ version, books[], quotes[], awards[], meta }`
 
 ### 데이터 모델 요약
-- **book**: `id, title, author, color, coverUrl, spineUrl, spineTrim(0~35, 0.5단위 · 기본 0), pages, genre, status(planned|reading|finished), startDate, finishDate, rating(0~5, 0.5단위), review, favorite, createdAt`  (옛 데이터에 `spineTrim`이 없으면 0으로 자동 보완)
-- **quote**: `id, bookId, text, page, createdAt`
+- **book**: `id, title, author, color, coverUrl, spineUrl, spineTrim(0~48, 0.1단위 · 기본 0), spineTrimY, pages, genre, status(planned|reading|finished), startDate, finishDate, rating(0~5, 0.5단위), review(한줄평), fullReview(긴 후기 · 글자 수 제한 없음), favorite, createdAt`  (옛 데이터에 `spineTrim`·`fullReview`가 없으면 0·빈 값으로 자동 보완)
+- **quote**: `id, bookId, text, page(문자열 · '123-125' 등 연속 페이지 가능), createdAt`
 - **award**: `id, year, category(fiction|nonfiction|quote|author), bookId | quoteId`
 
 ---
@@ -175,6 +186,13 @@ work/sujin-bookshelf-widgets/
 ---
 
 ## 7. 검수 결과 (헤드리스 Chromium · 모던 매거진 v2)
+
+### v15 — 노션 실시간 동기화 · 긴 후기 · 연속 페이지 구절 (검수: `qa/sujin-bookshelf-widgets/v15/v15_qa.py`, 결과: `v15_result.json`)
+- 6개 페이지 모두 노션 실제 데이터(책 3 · 구절 2 · 어워드 1) 로드 · 콘솔 에러 0 · 설정 팝오버 `Notion 실시간 연결됨`·`지금 새로고침` 동작
+- 2,000자가 넘는 긴 후기(5,714자) → 노션 본문 블록(`📖 긴 후기` + 문단 4개) · 새 컨텍스트 재로드 일치 · 수정 시 블록 교체 · 삭제 시 archive
+- 표지·책등 사진 업로드 → KV `/api/img/…`(200 · `immutable`) → 노션 저장
+- 구절 쪽수 `123-125` → `p. 123-125`, `p. 15~17` → `p. 15~17`(중복 p. 방지), `12, 15` → `p. 12, 15`
+- Worker 실패 시 낙관적 반영 → 1.6초 뒤 자동 롤백 + 토스트 · 어워드 선택/해제 · 스크린샷 `shelf_synced_1280.png` · `settings_sync_status.png` · `bookform_longreview.png` · `quoteform_page_range.png`
 
 검수 스크립트: `qa/sujin-bookshelf-widgets/v2_qa.py`, 스크린샷·내보내기 이미지: `qa/sujin-bookshelf-widgets/v2/`
 

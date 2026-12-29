@@ -56,8 +56,9 @@
             '<div class="field span-2"><label for="qfText">기억하고 싶은 문장 <span class="req">*</span></label>' +
               '<textarea class="textarea" id="qfText" rows="4" maxlength="500" placeholder="마음에 닿은 문장을 그대로 적어 보세요." data-autofocus>' + UI.escape(draft.text) + '</textarea>' +
               '<div class="field-error" id="qfErr" hidden></div></div>' +
-            '<div class="field"><label for="qfPage">페이지 <span class="opt">(선택)</span></label>' +
-              '<input class="input" id="qfPage" type="number" min="0" max="9999" inputmode="numeric" placeholder="예: 112" value="' + (draft.page ? UI.escapeAttr(draft.page) : '') + '"></div>' +
+            '<div class="field"><label for="qfPage">페이지 <span class="opt">(선택 · 연속 페이지 OK)</span></label>' +
+              '<input class="input" id="qfPage" type="text" maxlength="40" autocomplete="off" placeholder="예: 123 또는 123-125" value="' + (draft.page ? UI.escapeAttr(draft.page) : '') + '">' +
+              '<div class="field-hint">‘123-125’, ‘123~125’, ‘12, 15’ 처럼 이어 읽은 쪽수를 그대로 적어도 돼요.</div></div>' +
           '</div>' +
         '</form>';
 
@@ -98,6 +99,13 @@
         onClose: function () { if (!settled) { settled = true; resolve(null); } }
       });
 
+      /* 쪽수는 문자열 그대로 — ‘123-125’, ‘12, 15’ 같은 연속 페이지도 저장. 앞의 ‘p.’ 는 떼고 저장해요. */
+      function cleanQuotePage(v) {
+        var s = String(v === null || v === undefined ? '' : v).trim();
+        if (!s || s === '0') return '';
+        return s.replace(/^p\.\s*/i, '').replace(/^p\s+/i, '').trim().slice(0, 40);
+      }
+
       var textEl = body.querySelector('#qfText');
       var bookEl = body.querySelector('#qfBook');
       var pageEl = body.querySelector('#qfPage');
@@ -114,7 +122,7 @@
         var payload = {
           bookId: bookEl.value,
           text: text,
-          page: pageEl.value ? Math.max(0, parseInt(pageEl.value, 10) || 0) : 0
+          page: cleanQuotePage(pageEl.value)
         };
         var saved = existing ? Store.updateQuote(existing.id, payload) : Store.addQuote(payload);
         UI.toast(existing ? '구절을 수정했어요.' : '구절을 저장했어요.');

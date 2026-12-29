@@ -43,7 +43,7 @@
     var foot =
       '<span class="qbook">' + esc(b.title) + '</span>' +
       (b.author ? '<span class="qsep" aria-hidden="true">·</span><span class="qauthor">' + esc(b.author) + '</span>' : '') +
-      (q.page ? '<span class="qpage">p. ' + q.page + '</span>' : '');
+      (UI.quotePageLabel(q.page) ? '<span class="qpage">' + esc(UI.quotePageLabel(q.page)) + '</span>' : '');
     var label = '다른 문장 보기. 지금 문장: ' + q.text.slice(0, 50);
     var top = '<span class="qcard-top">' +
       '<span class="qcard-label">' + (qDesign === 'sticky' ? 'memo' : 'quote') + '</span>' +
@@ -176,6 +176,7 @@
         if (design === b.dataset.design) return;
         design = b.dataset.design;
         UI.lsSet(DESIGN_KEY, design);
+        if (window.BookshelfStore && window.BookshelfStore.pushSettings && !window.__bookshelfApplyingRemote) window.BookshelfStore.pushSettings({ quoteDesign: design });
         syncDesignButtons();
         render(true);
       });
@@ -189,8 +190,20 @@
     var editBtn = document.getElementById('quoteEdit');
     if (editBtn) editBtn.addEventListener('click', editCurrent);
 
+    /* 다른 기기에서 바꾼 인용 디자인 설정을 받아 적용 */
+    window.addEventListener('bookshelf:settings', function (e) {
+      var d = e && e.detail;
+      if (d && (d.quoteDesign === 'simple' || d.quoteDesign === 'sticky') && d.quoteDesign !== design) {
+        design = d.quoteDesign;
+        syncDesignButtons();
+        render(false);
+      }
+    });
     Store.init().then(function () { render(false); });
-    Store.subscribe(function () { render(false); });
+    Store.subscribe(function (st, ev) {
+      if (ev && ev.type === 'quote:update' && ev.detail && ev.detail.reconciled && currentId === ev.detail.fromId) currentId = ev.detail.id;
+      render(false);
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);
