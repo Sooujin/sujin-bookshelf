@@ -1,0 +1,769 @@
+/*!
+ * 수진님의 인생책장 — common.js
+ * 테마(글꼴·다크모드), 설정 팝오버, 모달, 토스트, 색 계산, 표지/별점 HTML, 캔버스 도우미
+ */
+(function () {
+  'use strict';
+
+  var LS_FONT = 'sujin-bookshelf:font';
+  var LS_MODE = 'sujin-bookshelf:mode';
+  var MODE_QUERY = null;
+
+  var UI = {};
+  window.BookshelfUI = UI;
+
+  /* ============================================================
+   * 1. 안전한 저장소 접근 (iframe/시크릿 모드에서도 죽지 않게)
+   * ============================================================ */
+  function lsGet(key, fallback) {
+    try {
+      var v = window.localStorage.getItem(key);
+      return v === null ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function lsSet(key, value) {
+    try { window.localStorage.setItem(key, value); return true; } catch (e) { return false; }
+  }
+  UI.lsGet = lsGet;
+  UI.lsSet = lsSet;
+
+  /* ============================================================
+   * 2. 색 계산
+   * ============================================================ */
+  var Color = {
+    norm: function (hex) {
+      if (typeof hex !== 'string') return '#8a6b52';
+      var h = hex.trim();
+      if (/^#[0-9a-f]{3}$/i.test(h)) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
+      return /^#[0-9a-f]{6}$/i.test(h) ? h.toLowerCase() : '#8a6b52';
+    },
+    hexToRgb: function (hex) {
+      var h = Color.norm(hex);
+      return { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16) };
+    },
+    rgbToHex: function (r, g, b) {
+      function c(v) { var n = Math.max(0, Math.min(255, Math.round(v))); return (n < 16 ? '0' : '') + n.toString(16); }
+      return '#' + c(r) + c(g) + c(b);
+    },
+    mix: function (hexA, hexB, t) {
+      var a = Color.hexToRgb(hexA), b = Color.hexToRgb(hexB);
+      return Color.rgbToHex(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t);
+    },
+    lighten: function (hex, t) { return Color.mix(hex, '#ffffff', t); },
+    darken: function (hex, t) { return Color.mix(hex, '#000000', t); },
+    rgba: function (hex, a) { var c = Color.hexToRgb(hex); return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')'; },
+    luminance: function (hex) {
+      var c = Color.hexToRgb(hex);
+      var arr = [c.r, c.g, c.b].map(function (v) {
+        v = v / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * arr[0] + 0.7152 * arr[1] + 0.0722 * arr[2];
+    },
+    /* 배경색 위에 올릴 글자색: 어두운 책은 크림색, 밝은 책은 에스프레소 */
+    inkFor: function (hex) {
+      return Color.luminance(hex) > 0.215 ? '#281f19' : '#fff9f2';
+    },
+    /* 포스트잇/카드용 파스텔 톤 */
+    pastel: function (hex, strength, base) {
+      return Color.mix(base || '#fff8e3', hex, strength);
+    }
+  };
+  UI.Color = Color;
+
+  /* ============================================================
+   * 3. 아이콘 (자체 제작 SVG 세트)
+   * ============================================================ */
+  var ICONS = {
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+    heartFill: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" fill="currentColor" stroke="none"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>',
+    close: '<path d="M18 6 6 18M6 6l12 12"/>',
+    chevronLeft: '<path d="M15 18l-6-6 6-6"/>',
+    chevronRight: '<path d="M9 18l6-6-6-6"/>',
+    chevronDown: '<path d="M6 9l6 6 6-6"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+    quote: '<path d="M10 11H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4-4 5"/><path d="M20 11h-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4-4 5"/>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    award: '<circle cx="12" cy="8" r="6"/><path d="M8.2 13.3 7 22l5-3 5 3-1.2-8.7"/>',
+    panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>',
+    shelf: '<path d="M4 4h4v13H4zM10 7h4v10h-4zM16 5h4v12h-4z"/><path d="M2 20h20"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
+    download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+    external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M10 6H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+    dots: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+    shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5"/>',
+    star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>'
+  };
+
+  UI.icon = function (name, size) {
+    size = size || 18;
+    return '<svg class="ic" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+  };
+
+  function hydrateIcons(root) {
+    (root || document).querySelectorAll('[data-icon]').forEach(function (el) {
+      if (el.dataset.iconDone) return;
+      el.insertAdjacentHTML('afterbegin', UI.icon(el.dataset.icon, Number(el.dataset.iconSize) || 18));
+      el.dataset.iconDone = '1';
+    });
+  }
+  UI.hydrateIcons = hydrateIcons;
+
+  /* ============================================================
+   * 4. 글꼴 테마 · 다크 모드
+   * ============================================================ */
+  function getFont() { return lsGet(LS_FONT, 'serif') === 'gothic' ? 'gothic' : 'serif'; }
+  function getMode() { var m = lsGet(LS_MODE, 'auto'); return (m === 'light' || m === 'dark') ? m : 'auto'; }
+  function resolveMode(m) {
+    if (m === 'auto') {
+      try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) { return 'light'; }
+    }
+    return m;
+  }
+  function applyFont(f) {
+    document.documentElement.dataset.font = (f === 'gothic') ? 'gothic' : 'serif';
+  }
+  function applyMode(m) {
+    var resolved = resolveMode(m);
+    document.documentElement.dataset.theme = resolved;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#1d1815' : '#faf7f2');
+  }
+  function setFont(f) {
+    f = (f === 'gothic') ? 'gothic' : 'serif';
+    lsSet(LS_FONT, f);
+    applyFont(f);
+    try { document.dispatchEvent(new CustomEvent('bookshelf:themechange', { detail: { font: f, mode: getMode(), theme: document.documentElement.dataset.theme } })); } catch (e) {}
+  }
+  function setMode(m) {
+    if (m !== 'light' && m !== 'dark') m = 'auto';
+    lsSet(LS_MODE, m);
+    applyMode(m);
+    try { document.dispatchEvent(new CustomEvent('bookshelf:themechange', { detail: { font: getFont(), mode: m, theme: document.documentElement.dataset.theme } })); } catch (e) {}
+  }
+  UI.getFont = getFont;
+  UI.getMode = getMode;
+  UI.setFont = setFont;
+  UI.setMode = setMode;
+
+  /* ============================================================
+   * 5. 포맷 · 텍스트 도우미
+   * ============================================================ */
+  function escapeHtml(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function escapeAttr(s) { return escapeHtml(s); }
+  UI.escape = escapeHtml;
+  UI.escapeAttr = escapeAttr;
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  UI.todayISO = todayISO;
+
+  function parseISO(iso) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  function toISO(date) { return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()); }
+  function fmtDate(iso, style) {
+    var d = parseISO(iso);
+    if (!d) return '';
+    if (style === 'short') return (d.getMonth() + 1) + '.' + d.getDate();
+    if (style === 'md') return (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+    if (style === 'full') return d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.';
+    if (style === 'dot') return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate());
+    return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
+  }
+  function daysBetween(startISO, endISO) {
+    var a = parseISO(startISO), b = parseISO(endISO);
+    if (!a || !b) return 0;
+    return Math.round((b - a) / 86400000) + 1;
+  }
+  var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  UI.toISO = toISO;
+  UI.parseISO = parseISO;
+  UI.fmtDate = fmtDate;
+  UI.daysBetween = daysBetween;
+  UI.WEEKDAYS = WEEKDAYS;
+
+  /* 별점 HTML (0~5, 0.5 단위) */
+  function starsHTML(rating, opts) {
+    opts = opts || {};
+    var r = Math.max(0, Math.min(5, Number(rating) || 0));
+    var pct = (r / 5) * 100;
+    var label = r > 0 ? ('별점 ' + r + '점 (5점 만점)') : '별점 없음';
+    return '<span class="stars' + (opts.small ? ' stars--sm' : '') + '" role="img" aria-label="' + label + '" title="' + label + '">' +
+      '<span class="stars-base" aria-hidden="true">★★★★★</span>' +
+      '<span class="stars-fill" style="width:' + pct + '%" aria-hidden="true">★★★★★</span>' +
+      '</span>';
+  }
+  UI.starsHTML = starsHTML;
+
+  /* 표지 HTML: 표지 이미지(URL)가 있으면 덮어씌우고, 없거나 실패하면 제목으로 만든 표지 */
+  function coverHTML(book, sizeClass) {
+    var cls = sizeClass || 'cover--sm';
+    var c = Color.norm(book && book.color);
+    var ink = Color.inkFor(c);
+    var title = escapeHtml((book && book.title) || '제목 없음');
+    var author = escapeHtml((book && book.author) || '');
+    var img = '';
+    if (book && book.coverUrl) {
+      img = '<img class="cover-img" src="' + escapeAttr(book.coverUrl) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">';
+    }
+    return '<span class="cover ' + cls + '" style="--c:' + c + ';--c-ink:' + ink + '" aria-hidden="true">' +
+      '<span class="cover-txt"><span class="cover-title">' + title + '</span>' +
+      (author ? '<span class="cover-author">' + author + '</span>' : '') +
+      '</span>' + img + '</span>';
+  }
+  UI.coverHTML = coverHTML;
+
+  /* ============================================================
+   * 6. 토스트
+   * ============================================================ */
+  var toastWrap = null;
+  UI.toast = function (msg, ms) {
+    if (!toastWrap) {
+      toastWrap = document.createElement('div');
+      toastWrap.className = 'toast-wrap';
+      toastWrap.setAttribute('role', 'status');
+      toastWrap.setAttribute('aria-live', 'polite');
+      document.body.appendChild(toastWrap);
+    }
+    var t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    toastWrap.appendChild(t);
+    setTimeout(function () {
+      t.classList.add('is-out');
+      setTimeout(function () { t.remove(); }, 220);
+    }, ms || 2400);
+  };
+
+  /* ============================================================
+   * 7. 모달
+   * ============================================================ */
+  var modalSeq = 0;
+  var modalStack = [];
+
+  function trapTab(e, modal) {
+    var items = modal.querySelectorAll('a[href],button:not([disabled]),textarea,input:not([type=hidden]),select,[tabindex]:not([tabindex="-1"])');
+    items = Array.prototype.filter.call(items, function (el) { return el.offsetWidth > 0 || el.offsetHeight > 0; });
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
+  UI.openModal = function (opts) {
+    opts = opts || {};
+    var backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    var modal = document.createElement('div');
+    modal.className = 'modal ' + (opts.className || '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    var titleId = 'modal-title-' + (++modalSeq);
+    modal.setAttribute('aria-labelledby', titleId);
+
+    var head = document.createElement('div');
+    head.className = 'modal-head';
+    var titleEl = document.createElement('h2');
+    titleEl.className = 'modal-title';
+    titleEl.id = titleId;
+    titleEl.innerHTML = opts.title || '';
+    head.appendChild(titleEl);
+    if (!opts.hideClose) {
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'icon-btn icon-btn--plain';
+      closeBtn.setAttribute('aria-label', '닫기');
+      closeBtn.innerHTML = UI.icon('close', 18);
+      closeBtn.addEventListener('click', function () { handle.close('dismiss'); });
+      head.appendChild(closeBtn);
+    }
+    modal.appendChild(head);
+
+    var body = document.createElement('div');
+    body.className = 'modal-body';
+    if (typeof opts.body === 'string') body.innerHTML = opts.body;
+    else if (opts.body) body.appendChild(opts.body);
+    modal.appendChild(body);
+
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+
+    var prevFocus = document.activeElement;
+    var closed = false;
+    var handle = {
+      el: modal, backdrop: backdrop, body: body,
+      close: function (reason) {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('keydown', onKey, true);
+        backdrop.classList.add('is-closing');
+        setTimeout(function () { backdrop.remove(); }, 130);
+        modalStack = modalStack.filter(function (m) { return m !== handle; });
+        if (prevFocus && typeof prevFocus.focus === 'function') { try { prevFocus.focus(); } catch (e) {} }
+        if (typeof opts.onClose === 'function') opts.onClose(reason);
+      }
+    };
+
+    if (opts.footer) {
+      var foot = document.createElement('div');
+      foot.className = 'modal-foot';
+      var f = (typeof opts.footer === 'function') ? opts.footer(handle) : opts.footer;
+      if (typeof f === 'string') foot.innerHTML = f;
+      else if (f) foot.appendChild(f);
+      modal.appendChild(foot);
+    }
+
+    function onKey(e) {
+      if (modalStack[modalStack.length - 1] !== handle) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); handle.close('dismiss'); }
+      else if (e.key === 'Tab') trapTab(e, modal);
+    }
+    document.addEventListener('keydown', onKey, true);
+    backdrop.addEventListener('mousedown', function (e) {
+      if (e.target === backdrop && opts.closeOnBackdrop !== false) handle.close('dismiss');
+    });
+    modalStack.push(handle);
+    requestAnimationFrame(function () {
+      var target = modal.querySelector('[data-autofocus]') || modal.querySelector('input:not([type=hidden]),textarea,select,button');
+      if (target) { try { target.focus(); } catch (e) {} }
+    });
+    return handle;
+  };
+
+  /* 확인 대화상자 → Promise<boolean> */
+  UI.confirm = function (opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      var settled = false;
+      function done(v, h) { if (settled) return; settled = true; resolve(v); if (h) h.close('action'); }
+      var foot = document.createElement('div');
+      foot.className = 'modal-foot-actions';
+      var cancel = document.createElement('button');
+      cancel.type = 'button'; cancel.className = 'btn'; cancel.textContent = opts.cancelText || '취소';
+      var ok = document.createElement('button');
+      ok.type = 'button'; ok.className = 'btn ' + (opts.danger ? 'btn-danger' : 'btn-primary'); ok.textContent = opts.confirmText || '확인';
+      ok.setAttribute('data-autofocus', '');
+      foot.appendChild(cancel); foot.appendChild(ok);
+      var m = UI.openModal({
+        title: opts.title || '확인',
+        body: '<p class="confirm-msg">' + escapeHtml(opts.message || '') + '</p>',
+        footer: foot,
+        onClose: function () { done(false, null); }
+      });
+      cancel.addEventListener('click', function () { done(false, m); });
+      ok.addEventListener('click', function () { done(true, m); });
+    });
+  };
+
+  /* ============================================================
+   * 8. 팝오버 (책 정보, 설정, 카드 메뉴 공용)
+   * ============================================================ */
+  var activePopover = null;
+
+  UI.closePopover = function () {
+    if (!activePopover) return;
+    var p = activePopover;
+    activePopover = null;
+    try {
+      document.removeEventListener('pointerdown', p.onDocDown, true);
+      document.removeEventListener('keydown', p.onKey, true);
+      window.removeEventListener('resize', p.reposition);
+      window.removeEventListener('scroll', p.onScroll, true);
+    } catch (e) {}
+    p.el.remove();
+    if (typeof p.opts.onClose === 'function') p.opts.onClose();
+  };
+
+  UI.showPopover = function (anchor, html, opts) {
+    opts = opts || {};
+    UI.closePopover();
+    var el = document.createElement('div');
+    el.className = 'popover ' + (opts.className || '');
+    el.setAttribute('role', 'dialog');
+    el.innerHTML = html;
+    el.style.visibility = 'hidden';
+    document.body.appendChild(el);
+
+    function getRect() { return (anchor && anchor.getBoundingClientRect) ? anchor.getBoundingClientRect() : anchor; }
+    function place() {
+      var r = getRect();
+      if (!r) return;
+      var pw = el.offsetWidth, ph = el.offsetHeight;
+      var vw = window.innerWidth, vh = window.innerHeight, mg = 8, gap = 8;
+      var left = r.left;
+      if (opts.align === 'center') left = r.left + r.width / 2 - pw / 2;
+      if (opts.align === 'end' || left + pw > vw - mg) left = r.right - pw;
+      left = Math.max(mg, Math.min(left, vw - pw - mg));
+      var top = r.bottom + gap;
+      if (top + ph > vh - mg && r.top - gap - ph >= mg) top = r.top - gap - ph;
+      top = Math.max(mg, Math.min(top, vh - ph - mg));
+      el.style.left = Math.round(left) + 'px';
+      el.style.top = Math.round(top) + 'px';
+      el.style.visibility = 'visible';
+      el.dataset.placement = (top < r.top) ? 'top' : 'bottom';
+    }
+
+    var handle = {
+      el: el, anchor: anchor, opts: opts,
+      reposition: place,
+      setHTML: function (newHtml) { el.innerHTML = newHtml; place(); },
+      close: function () { if (activePopover === handle) UI.closePopover(); }
+    };
+    handle.onDocDown = function (e) {
+      if (el.contains(e.target)) return;
+      if (anchor && anchor.contains && anchor.contains(e.target)) return;
+      if (opts.keepOpenSelector && e.target.closest && e.target.closest(opts.keepOpenSelector)) return;
+      handle.close();
+    };
+    handle.onKey = function (e) { if (e.key === 'Escape') { e.stopPropagation(); handle.close(); } };
+    handle.onScroll = function (e) { if (e.target && el.contains(e.target)) return; place(); };
+
+    activePopover = handle;
+    place();
+    setTimeout(function () {
+      if (activePopover !== handle) return;
+      document.addEventListener('pointerdown', handle.onDocDown, true);
+      document.addEventListener('keydown', handle.onKey, true);
+      window.addEventListener('resize', place);
+      window.addEventListener('scroll', handle.onScroll, true);
+    }, 0);
+    if (typeof opts.onMount === 'function') opts.onMount(el, handle);
+    return handle;
+  };
+
+  /* ============================================================
+   * 9. 설정 팝오버 + 페이지 공통 크롬
+   * ============================================================ */
+  function settingsHTML() {
+    var font = getFont(), mode = getMode();
+    function fontBtn(v, label, sample) {
+      return '<button type="button" class="seg-btn' + (font === v ? ' is-active' : '') + '" data-font-opt="' + v + '" aria-pressed="' + (font === v) + '">' +
+        '<span class="seg-sample seg-sample--' + v + '">' + sample + '</span>' + label + '</button>';
+    }
+    function modeBtn(v, label, ic) {
+      return '<button type="button" class="seg-btn seg-btn--icon' + (mode === v ? ' is-active' : '') + '" data-mode-opt="' + v + '" aria-pressed="' + (mode === v) + '">' + UI.icon(ic, 15) + '<span>' + label + '</span></button>';
+    }
+    return '<div class="settings">' +
+      '<div class="set-group"><div class="set-label">글꼴 테마</div>' +
+      '<div class="seg seg--font" role="group" aria-label="글꼴 테마">' + fontBtn('gothic', '심플 고딕', '가') + fontBtn('serif', '감성 세리프', '가') + '</div></div>' +
+      '<div class="set-group"><div class="set-label">화면 모드</div>' +
+      '<div class="seg seg--mode" role="group" aria-label="화면 모드">' + modeBtn('light', '라이트', 'sun') + modeBtn('dark', '다크', 'moon') + modeBtn('auto', '자동', 'monitor') + '</div></div>' +
+      '<div class="set-foot"><button type="button" class="link-btn" data-reset-demo>' + UI.icon('refresh', 14) + ' 샘플 데이터로 되돌리기</button></div>' +
+      '</div>';
+  }
+
+  function openSettings(trigger) {
+    if (activePopover && activePopover.el.classList.contains('settings-pop')) {
+      UI.closePopover();
+      return;
+    }
+    UI.showPopover(trigger, settingsHTML(), {
+      className: 'settings-pop',
+      align: 'end',
+      onMount: function (el, handle) {
+        el.addEventListener('click', function (e) {
+          var fb = e.target.closest('[data-font-opt]');
+          if (fb) {
+            setFont(fb.dataset.fontOpt);
+            el.querySelectorAll('[data-font-opt]').forEach(function (b) { var on = b.dataset.fontOpt === fb.dataset.fontOpt; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
+            return;
+          }
+          var mb = e.target.closest('[data-mode-opt]');
+          if (mb) {
+            setMode(mb.dataset.modeOpt);
+            el.querySelectorAll('[data-mode-opt]').forEach(function (b) { var on = b.dataset.modeOpt === mb.dataset.modeOpt; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
+            return;
+          }
+          if (e.target.closest('[data-reset-demo]')) {
+            handle.close();
+            UI.confirm({
+              title: '샘플 데이터로 되돌릴까요?',
+              message: '지금까지 추가·수정한 책과 구절, 어워드가 모두 지워지고 처음 예시 데이터(책 6권 · 구절 8개 · 어워드 4개)로 돌아가요.',
+              confirmText: '되돌리기',
+              danger: true
+            }).then(function (ok) {
+              if (ok && window.BookshelfStore) {
+                window.BookshelfStore.reset();
+                UI.toast('샘플 데이터로 되돌렸어요.');
+              }
+            });
+          }
+        });
+      }
+    });
+  }
+
+  UI.initChrome = function () {
+    hydrateIcons();
+    document.querySelectorAll('[data-settings-trigger]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openSettings(btn);
+      });
+    });
+    var isEmbed = document.documentElement.classList.contains('is-embed');
+    if (isEmbed) {
+      document.querySelectorAll('a.brand').forEach(function (a) {
+        a.setAttribute('tabindex', '-1');
+        a.addEventListener('click', function (e) { e.preventDefault(); });
+      });
+    }
+    try {
+      if (!MODE_QUERY) {
+        MODE_QUERY = window.matchMedia('(prefers-color-scheme: dark)');
+        var onChange = function () { if (getMode() === 'auto') applyMode('auto'); };
+        if (MODE_QUERY.addEventListener) MODE_QUERY.addEventListener('change', onChange);
+        else if (MODE_QUERY.addListener) MODE_QUERY.addListener(onChange);
+      }
+    } catch (e) {}
+  };
+
+  /* ============================================================
+   * 10. 이미지 미리보기 모달 (Canvas → PNG 저장)
+   * ============================================================ */
+  UI.previewImage = function (canvas, filename, opts) {
+    opts = opts || {};
+    canvas.toBlob(function (blob) {
+      if (!blob) { UI.toast('이미지를 만들지 못했어요.'); return; }
+      var url = URL.createObjectURL(blob);
+      var wrap = document.createElement('div');
+      wrap.className = 'img-preview';
+      wrap.innerHTML = '<img alt="' + escapeAttr(opts.alt || '저장할 이미지 미리보기') + '" src="' + url + '">' +
+        '<p class="img-preview-note">' + escapeHtml(opts.note || '아래 버튼을 누르면 PNG 파일로 저장돼요. 휴대폰에서는 이미지를 길게 눌러 저장할 수도 있어요.') + '</p>';
+      var foot = document.createElement('div');
+      foot.className = 'modal-foot-actions';
+      var save = document.createElement('a');
+      save.className = 'btn btn-primary';
+      save.href = url;
+      save.download = filename;
+      save.innerHTML = UI.icon('download', 16) + '<span>PNG 저장</span>';
+      save.addEventListener('click', function () { setTimeout(function () { UI.toast('이미지를 저장했어요 · ' + filename); }, 60); });
+      var close = document.createElement('button');
+      close.type = 'button'; close.className = 'btn'; close.textContent = '닫기';
+      foot.appendChild(save); foot.appendChild(close);
+      var m = UI.openModal({
+        title: opts.title || '4:5 이미지가 완성됐어요',
+        body: wrap,
+        footer: foot,
+        className: 'modal--image',
+        onClose: function () { setTimeout(function () { URL.revokeObjectURL(url); }, 600); }
+      });
+      close.addEventListener('click', function () { m.close('dismiss'); });
+    }, 'image/png');
+  };
+
+  /* ============================================================
+   * 11. 캔버스 도우미 (책장 이미지 · 어워드 카드 저장용)
+   * ============================================================ */
+  UI.canvasFont = function (kind, weight, size) {
+    var serif = getFont() === 'serif';
+    if (serif) {
+      if (kind === 'display') return weight + ' ' + size + 'px "Hahmlet", "Gowun Batang", "Noto Serif CJK KR", "Noto Serif KR", Georgia, serif';
+      return weight + ' ' + size + 'px "Gowun Batang", "Noto Serif CJK KR", "Noto Serif KR", Georgia, serif';
+    }
+    return weight + ' ' + size + 'px "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif';
+  };
+
+  UI.canvasFontsReady = function () {
+    try {
+      if (document.fonts && document.fonts.load) {
+        return Promise.all([
+          document.fonts.load('400 20px "Noto Sans KR"'),
+          document.fonts.load('700 20px "Noto Sans KR"'),
+          document.fonts.load('400 20px "Gowun Batang"'),
+          document.fonts.load('700 20px "Gowun Batang"'),
+          document.fonts.load('600 20px "Hahmlet"'),
+          document.fonts.ready
+        ]).catch(function () {}).then(function () {});
+      }
+    } catch (e) {}
+    return Promise.resolve();
+  };
+
+  UI.roundRectPath = function (ctx, x, y, w, h, r) {
+    var rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  };
+
+  /* 글자 폭에 맞게 줄여 그리기(한 줄) — 넘치면 말줄임 */
+  UI.ellipsize = function (ctx, text, maxWidth) {
+    text = String(text || '');
+    if (ctx.measureText(text).width <= maxWidth) return text;
+    var out = text;
+    while (out.length > 1 && ctx.measureText(out + '…').width > maxWidth) out = out.slice(0, -1);
+    return out + '…';
+  };
+
+  /* 여러 줄 줄바꿈: 띄어쓰기 단위로 먼저 줄을 바꾸고, 한 단어가 너무 길 때만 글자 단위로 나눠요 */
+  UI.wrapLines = function (ctx, text, maxWidth, maxLines) {
+    text = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!text) return [];
+    var words = text.split(' ');
+    var lines = [], cur = '';
+    words.forEach(function (word) {
+      var test = cur ? cur + ' ' + word : word;
+      if (ctx.measureText(test).width <= maxWidth) { cur = test; return; }
+      if (cur) { lines.push(cur); cur = ''; }
+      if (ctx.measureText(word).width <= maxWidth) { cur = word; return; }
+      var chunk = '';
+      for (var i = 0; i < word.length; i++) {
+        if (chunk && ctx.measureText(chunk + word[i]).width > maxWidth) { lines.push(chunk); chunk = word[i]; }
+        else chunk += word[i];
+      }
+      cur = chunk;
+    });
+    if (cur) lines.push(cur);
+    if (maxLines && lines.length > maxLines) {
+      var kept = lines.slice(0, maxLines);
+      var last = kept[maxLines - 1];
+      while (last.length > 1 && ctx.measureText(last + '…').width > maxWidth) last = last.slice(0, -1);
+      kept[maxLines - 1] = last + '…';
+      return kept;
+    }
+    return lines;
+  };
+
+  /* 표지 이미지 미리 불러오기: Map<bookId, HTMLImageElement> */
+  UI.loadBookImages = function (books) {
+    var tasks = (books || []).filter(function (b) { return b.coverUrl; }).map(function (b) {
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.crossOrigin = 'anonymous';
+        var done = false;
+        function finish(ok) { if (done) return; done = true; resolve({ id: b.id, img: ok ? img : null }); }
+        img.onload = function () { finish(true); };
+        img.onerror = function () { finish(false); };
+        setTimeout(function () { finish(false); }, 3000);
+        img.src = b.coverUrl;
+      });
+    });
+    return Promise.all(tasks).then(function (list) {
+      var map = {};
+      list.forEach(function (x) { if (x.img) map[x.id] = x.img; });
+      return map;
+    });
+  };
+
+  /* 캔버스용 표지 그리기 (표지 이미지가 있으면 그려 주고, 없으면 제목 표지) */
+  UI.drawCoverCanvas = function (ctx, book, x, y, w, h, img) {
+    var c = Color.norm(book && book.color);
+    var ink = Color.inkFor(c);
+    var r = Math.max(2, w * 0.035);
+    ctx.save();
+    // 그림자
+    ctx.shadowColor = 'rgba(45,28,14,0.28)';
+    ctx.shadowBlur = h * 0.06;
+    ctx.shadowOffsetY = h * 0.025;
+    ctx.fillStyle = c;
+    UI.roundRectPath(ctx, x, y, w, h, r);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    UI.roundRectPath(ctx, x, y, w, h, r);
+    ctx.clip();
+    if (img) {
+      // 이미지 채워 넣기(cover)
+      var ar = img.width / img.height, boxAr = w / h, sw, sh, sx, sy;
+      if (ar > boxAr) { sh = img.height; sw = sh * boxAr; sx = (img.width - sw) / 2; sy = 0; }
+      else { sw = img.width; sh = sw / boxAr; sx = 0; sy = (img.height - sh) / 2; }
+      try { ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h); } catch (e) {}
+    } else {
+      // 책등 쪽(왼쪽) 명암
+      var g = ctx.createLinearGradient(x, 0, x + w * 0.26, 0);
+      g.addColorStop(0, 'rgba(0,0,0,0.26)');
+      g.addColorStop(0.45, 'rgba(255,255,255,0.10)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, w * 0.26, h);
+      // 안쪽 프레임
+      ctx.strokeStyle = Color.rgba(ink, 0.26);
+      ctx.lineWidth = Math.max(1, w * 0.012);
+      var fx = x + w * 0.15, fy = y + h * 0.07, fw = w * 0.76, fh = h * 0.86;
+      UI.roundRectPath(ctx, fx, fy, fw, fh, Math.max(1, r * 0.6));
+      ctx.stroke();
+      // 제목
+      var padL = x + w * 0.21, padR = x + w * 0.12;
+      var maxW = w - (padL - x) - (w * 0.11);
+      var fs = Math.max(7, Math.min(w * 0.155, h * 0.095));
+      ctx.fillStyle = ink;
+      ctx.textBaseline = 'top';
+      ctx.font = UI.canvasFont('display', 700, fs);
+      var lines = UI.wrapLines(ctx, book.title, maxW, 4);
+      var ly = y + h * 0.16;
+      lines.forEach(function (line) {
+        ctx.fillText(line, padL, ly);
+        ly += fs * 1.28;
+      });
+      // 작가
+      if (book.author) {
+        ctx.fillStyle = Color.rgba(ink, 0.82);
+        ctx.font = UI.canvasFont('sans', 500, Math.max(6, fs * 0.58));
+        ctx.fillText(UI.ellipsize(ctx, book.author, maxW), padL, y + h * 0.86 - Math.max(6, fs * 0.58) * 1.3);
+      }
+    }
+    ctx.restore();
+  };
+
+  /* 4:5 이미지 공통 배경/프레임 */
+  UI.drawPaperBackground = function (ctx, W, H) {
+    ctx.fillStyle = '#FAF7F2';
+    ctx.fillRect(0, 0, W, H);
+    // 은은한 따뜻한 빛
+    var g = ctx.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, H * 0.9);
+    g.addColorStop(0, 'rgba(216,166,87,0.14)');
+    g.addColorStop(1, 'rgba(216,166,87,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  };
+
+  UI.downloadCanvas = function (canvas, filename) {
+    // 직접 저장(미리보기 없이)하고 싶을 때 쓰는 보조 함수
+    try {
+      var a = document.createElement('a');
+      a.download = filename;
+      a.href = canvas.toDataURL('image/png');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (e) {}
+  };
+
+  /* 페이지가 로드되면 자동으로 아이콘/크롬/테마를 준비 */
+  document.addEventListener('DOMContentLoaded', function () {
+    applyFont(getFont());
+    applyMode(getMode());
+    hydrateIcons();
+    UI.initChrome();
+  });
+})();

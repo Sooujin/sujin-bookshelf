@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko" data-font="serif" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fffbf5">
+<title>독서 캘린더 · 수진님의 인생책장</title>
+<script>
+(function(){try{var d=document.documentElement;var f=localStorage.getItem('sujin-bookshelf:font');d.dataset.font=f==='gothic'?'gothic':'serif';var m=localStorage.getItem('sujin-bookshelf:mode')||'auto';var t=m;if(m==='auto'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}d.dataset.theme=t;if(/[?&]embed=1/.test(location.search)||window.self!==window.top){d.classList.add('is-embed');}}catch(e){document.documentElement.dataset.font='serif';document.documentElement.dataset.theme='light';}})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Hahmlet:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/calendar.css">
+</head>
+<body class="page-calendar">
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="수진님의 인생책장 홈">
+      <span class="brand-mark" data-icon="book" data-icon-size="18"></span>
+      <span class="brand-name">수진님의 인생책장</span>
+    </a>
+    <span class="topbar-sep" aria-hidden="true"></span>
+    <span class="topbar-page">독서 캘린더</span>
+    <div class="topbar-spacer"></div>
+    <div class="topbar-actions">
+      <button type="button" class="icon-btn" data-settings-trigger aria-label="글꼴·화면 모드 설정" title="설정"><span data-icon="gear" data-icon-size="18"></span></button>
+    </div>
+  </header>
+
+  <main class="cal-wrap">
+    <div class="cal-head">
+      <div class="cal-nav">
+        <button type="button" class="icon-btn" id="prevMonth" aria-label="이전 달"><span data-icon="chevronLeft" data-icon-size="18"></span></button>
+        <h1 class="cal-title" id="calTitle">2026년 12월</h1>
+        <button type="button" class="icon-btn" id="nextMonth" aria-label="다음 달"><span data-icon="chevronRight" data-icon-size="18"></span></button>
+        <button type="button" class="btn btn-sm btn-ghost" id="todayBtn">오늘</button>
+      </div>
+      <div class="cal-summary" id="calSummary"></div>
+    </div>
+
+    <div class="cal-card">
+      <div class="cal-dow" aria-hidden="true">
+        <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+      </div>
+      <div class="cal-weeks" id="calWeeks" role="grid" aria-label="월간 독서 캘린더"></div>
+    </div>
+
+    <div class="cal-foot">
+      <div class="cal-legend" id="calLegend"></div>
+      <p class="cal-hint">마스킹테이프는 그 책을 읽은 기간이에요 · 테이프에 마우스를 올리거나 눌러 보세요</p>
+    </div>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/common.js"></script>
+  <script src="assets/js/book-form.js"></script>
+  <script src="assets/js/book-pop.js"></script>
+  <script src="assets/js/calendar.js"></script>
+</body>
+</html>

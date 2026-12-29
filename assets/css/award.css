@@ -1,0 +1,209 @@
+/* ============================================================
+ * award.css — 연간 독서 어워드 & 4:5 SNS 카드
+ * ============================================================ */
+
+.award-wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 4px 24px 28px;
+}
+.award-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  margin: 2px 2px 16px;
+}
+.award-toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.award-title-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 2px 12px; }
+.award-h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.award-sub { font-size: 12.5px; color: var(--ink-3); font-weight: 600; }
+
+.award-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+/* ---------- 어워드 카드 ---------- */
+.award-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 18px 18px 14px;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--c, #E8835F) 16%, var(--card)) 0%, var(--card) 58%);
+  box-shadow: 0 8px 24px rgba(140, 100, 60, 0.1), 0 2px 5px rgba(140, 100, 60, 0.05);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+.award-card::after {
+  content: "";
+  position: absolute; right: -28px; top: -28px;
+  width: 120px; height: 120px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c, #E8835F) 18%, transparent);
+  pointer-events: none;
+}
+.award-card:hover, .award-card:focus-visible {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--c, #E8835F) 55%, var(--line));
+  box-shadow: 0 16px 32px rgba(140, 100, 60, 0.16), 0 4px 10px rgba(140, 100, 60, 0.08);
+}
+.award-card:active { transform: translateY(-1px); }
+
+.aw-head { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.aw-seal {
+  width: 46px; height: 46px; flex: none;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.55), transparent 55%),
+    var(--c, #E8835F);
+  color: var(--c-ink, #fff);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--c, #E8835F) 42%, transparent), inset 0 0 0 2px rgba(255, 255, 255, 0.5);
+}
+.aw-head-txt { min-width: 0; flex: 1; }
+.aw-year { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-3); line-height: 1.2; }
+.aw-cat { margin: 1px 0 0; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
+.aw-edit {
+  position: relative; z-index: 1;
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 28px; padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--line);
+  font-size: 11.5px; font-weight: 700; color: var(--ink-2);
+  white-space: nowrap;
+}
+html[data-theme="dark"] .aw-edit { background: rgba(255, 255, 255, 0.06); }
+.award-card:hover .aw-edit { color: var(--ink); border-color: var(--line-2); }
+
+.aw-body { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; }
+.aw-cover { flex: none; display: flex; filter: drop-shadow(0 4px 8px rgba(120, 85, 50, 0.18)); }
+.aw-info { min-width: 0; flex: 1; }
+.aw-book {
+  font-family: var(--font-display);
+  font-size: 18px; font-weight: 700; line-height: 1.35; letter-spacing: -0.02em;
+  word-break: keep-all;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.aw-author { margin-top: 3px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.aw-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 7px; font-size: 11.5px; color: var(--ink-3); font-weight: 600; }
+
+.aw-quote-text {
+  font-family: var(--font-quote);
+  font-size: 16px; font-weight: 700; line-height: 1.68; letter-spacing: -0.01em;
+  color: var(--ink); word-break: keep-all;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+  padding-left: 10px;
+  border-left: 3px solid var(--c, #E8835F);
+}
+.aw-quote-mark { display: block; font-family: Georgia, serif; font-size: 40px; line-height: 0.5; color: var(--c, #E8835F); opacity: 0.75; margin-bottom: 4px; }
+.aw-quote-meta { margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.aw-quote-meta span { color: var(--ink-3); font-weight: 600; }
+.aw-author-big { font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; }
+
+.aw-note {
+  position: relative; z-index: 1;
+  margin: 12px 0 0;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c, #E8835F) 9%, var(--paper-2));
+  font-size: 12.5px; line-height: 1.55; color: var(--ink-2);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  word-break: keep-all;
+}
+
+/* 빈 카드 */
+.award-card.is-empty {
+  border: 1.5px dashed var(--line-2);
+  background: color-mix(in srgb, var(--paper-2) 55%, transparent);
+  box-shadow: none;
+}
+.award-card.is-empty::after { display: none; }
+.award-card.is-empty .aw-seal { background: var(--paper-3); color: var(--ink-3); box-shadow: none; }
+.award-empty-body {
+  display: flex; align-items: center; gap: 12px;
+  padding: 6px 0 4px;
+  color: var(--ink-3);
+}
+.award-empty-plus {
+  width: 42px; height: 42px; flex: none;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--card);
+  border: 1.5px dashed var(--line-2);
+  color: var(--ink-3);
+}
+.award-empty-title { font-size: 13.5px; font-weight: 700; color: var(--ink-2); }
+.award-empty-desc { font-size: 11.5px; margin-top: 2px; }
+
+/* ---------- 선택 모달 ---------- */
+.pick-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.pick-item {
+  display: flex; align-items: center; gap: 11px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.13s ease, border-color 0.13s ease, transform 0.1s ease;
+}
+.pick-item:hover { background: var(--paper-2); border-color: var(--line-2); }
+.pick-item:active { transform: scale(0.995); }
+.pick-item.is-selected { border-color: var(--accent); background: var(--accent-soft); }
+.pick-swatch { width: 30px; height: 44px; flex: none; border-radius: 2px 5px 5px 2px; background: var(--pc, #E9A6B4); box-shadow: 0 2px 5px rgba(120, 85, 50, 0.2); }
+.pick-words { min-width: 0; flex: 1; }
+.pick-title {
+  font-family: var(--font-display); font-size: 13.5px; font-weight: 700; line-height: 1.35; letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+.pick-sub { margin-top: 2px; font-size: 11.5px; color: var(--ink-3); font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pick-quote {
+  font-size: 12.5px; font-weight: 600; line-height: 1.55; color: var(--ink);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  word-break: keep-all;
+}
+.pick-check {
+  width: 24px; height: 24px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-2);
+  color: transparent;
+  background: var(--card);
+}
+.pick-item.is-selected .pick-check { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pick-empty { padding: 22px 8px; text-align: center; font-size: 12.5px; color: var(--ink-3); line-height: 1.6; }
+
+/* ---------- iframe(/embed) ---------- */
+html.is-embed .award-wrap { padding: 4px 14px 18px; }
+html.is-embed .award-toolbar { margin-bottom: 12px; }
+html.is-embed .award-h1 { font-size: 18px; }
+html.is-embed .award-card { padding: 14px 14px 12px; border-radius: 18px; }
+html.is-embed .award-grid { gap: 10px; }
+
+/* ---------- 좁은 화면 ---------- */
+@media (max-width: 760px) {
+  .award-grid { grid-template-columns: 1fr; }
+  .award-wrap { padding: 4px 14px 22px; }
+  .award-card { padding: 15px 15px 12px; border-radius: 20px; }
+  .aw-book { font-size: 17px; }
+}

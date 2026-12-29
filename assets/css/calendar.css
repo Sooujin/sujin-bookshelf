@@ -1,0 +1,169 @@
+/* ============================================================
+ * calendar.css — 마스킹테이프 독서 캘린더
+ * ============================================================ */
+
+.cal-wrap {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 4px 24px 24px;
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  margin: 2px 2px 12px;
+}
+.cal-nav { display: flex; align-items: center; gap: 8px; }
+.cal-title {
+  margin: 0;
+  min-width: 128px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.cal-summary {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+}
+.cal-summary-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+.cal-summary-pill .ic { color: var(--accent); }
+
+.cal-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 10px 28px rgba(140, 100, 60, 0.1), 0 2px 6px rgba(140, 100, 60, 0.05);
+  overflow: hidden;
+}
+.cal-dow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 9px 0;
+  background: color-mix(in srgb, var(--paper-2) 72%, var(--card));
+  border-bottom: 1px solid var(--line);
+}
+.cal-dow span {
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+  letter-spacing: 0.02em;
+}
+.cal-dow .sun { color: #D97A5F; }
+.cal-dow .sat { color: #5C8FB0; }
+
+.cal-weeks { position: relative; }
+.cal-week {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-height: 62px;
+}
+.cal-week + .cal-week { border-top: 1px solid var(--line); }
+.cal-day {
+  position: relative;
+  min-width: 0;
+  padding: 6px 6px 0;
+}
+.cal-day + .cal-day { border-left: 1px solid var(--line); }
+.cal-day.is-blank { background: color-mix(in srgb, var(--paper-2) 40%, transparent); }
+.cal-day-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+  line-height: 1;
+}
+.cal-day.is-sun .cal-day-num { color: #D97A5F; }
+.cal-day.is-sat .cal-day-num { color: #5C8FB0; }
+.cal-day.is-today .cal-day-num {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(232, 131, 95, 0.42);
+}
+
+/* ---------- 마스킹테이프 ---------- */
+.tape {
+  position: absolute;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 3px;
+  background-color: var(--c, #E9A6B4);
+  background-image: repeating-linear-gradient(125deg, rgba(255, 255, 255, 0.17) 0 5px, rgba(255, 255, 255, 0) 5px 12px);
+  color: var(--c-ink, #3a2e26);
+  cursor: pointer;
+  z-index: 2;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 24%, 100% 50%, calc(100% - 4px) 76%, 100% 100%, 0 100%, 4px 76%, 0 50%, 4px 24%);
+  filter: drop-shadow(0 2px 2px rgba(90, 60, 30, 0.18));
+  transition: transform 0.15s ease, filter 0.15s ease, filter 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.tape:hover, .tape:focus-visible {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 4px 4px rgba(90, 60, 30, 0.26)) brightness(1.03);
+  z-index: 4;
+}
+.tape-label {
+  display: block;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.tape--short .tape-label { padding: 0 7px; }
+
+/* ---------- 하단 범례 ---------- */
+.cal-foot { margin: 14px 4px 0; }
+.cal-legend { display: flex; align-items: center; gap: 7px 12px; flex-wrap: wrap; }
+.legend-item {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; color: var(--ink-2);
+}
+.legend-dot { width: 12px; height: 8px; border-radius: 2px; background: var(--c); flex: none; box-shadow: 0 1px 2px rgba(90, 60, 30, 0.2); }
+.cal-hint { margin: 10px 0 0; font-size: 11.5px; color: var(--ink-3); line-height: 1.6; }
+
+/* ---------- iframe(/embed) ---------- */
+html.is-embed .cal-wrap { padding: 4px 14px 16px; }
+html.is-embed .cal-head { margin-bottom: 8px; }
+html.is-embed .cal-title { font-size: 18px; min-width: 116px; }
+html.is-embed .cal-hint { display: none; }
+html.is-embed .cal-foot { margin-top: 10px; }
+
+/* ---------- 좁은 화면 ---------- */
+@media (max-width: 560px) {
+  .cal-wrap { padding: 4px 12px 20px; }
+  .cal-title { font-size: 18px; min-width: 112px; }
+  .cal-day { padding: 5px 3px 0; }
+  .cal-day-num { min-width: 21px; height: 21px; font-size: 10.5px; }
+  .tape { height: 18px; }
+  .tape-label { font-size: 10px; line-height: 18px; padding: 0 7px; }
+  .cal-dow span { font-size: 10.5px; }
+  .cal-summary-pill { height: 28px; font-size: 11.5px; padding: 0 10px; }
+}

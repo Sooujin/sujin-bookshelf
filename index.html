@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko" data-font="serif" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fffbf5">
+<title>수진님의 인생책장 · 독서 기록 위젯</title>
+<script>
+(function(){try{var d=document.documentElement;var f=localStorage.getItem('sujin-bookshelf:font');d.dataset.font=f==='gothic'?'gothic':'serif';var m=localStorage.getItem('sujin-bookshelf:mode')||'auto';var t=m;if(m==='auto'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}d.dataset.theme=t;}catch(e){document.documentElement.dataset.font='serif';document.documentElement.dataset.theme='light';}})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Hahmlet:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/index.css">
+</head>
+<body class="page-hub">
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="수진님의 인생책장 홈">
+      <span class="brand-mark" data-icon="book" data-icon-size="19"></span>
+      <span class="brand-name">수진님의 인생책장</span>
+    </a>
+    <span class="topbar-sep" aria-hidden="true"></span>
+    <span class="topbar-page">전체 허브</span>
+    <div class="topbar-spacer"></div>
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-sm btn-primary" id="topAddBook"><span data-icon="plus" data-icon-size="15"></span><span>책 추가하기</span></button>
+      <button type="button" class="icon-btn" data-settings-trigger aria-label="글꼴·화면 모드 설정" title="설정"><span data-icon="gear" data-icon-size="18"></span></button>
+    </div>
+  </header>
+
+  <main class="hub">
+    <!-- 히어로 -->
+    <section class="hero" aria-label="수진님의 인생책장 소개">
+      <div class="hero-txt">
+        <span class="hero-eyebrow"><span data-icon="star" data-icon-size="13"></span><span>나만의 독서 기록 위젯</span></span>
+        <h1>수진님의 인생책장</h1>
+        <p class="hero-desc">읽고 싶은 책부터 완독한 책까지, 노션에 임베드해서 매일 펼쳐 보는 작은 책장이에요. 책등이 차곡차곡 쌓이고, 좋은 문장이 머물고, 한 해가 어워드로 남아요.</p>
+        <div class="hero-stats" id="heroStats"></div>
+      </div>
+      <div class="hero-shelf" id="heroShelf" aria-hidden="true"></div>
+    </section>
+
+    <!-- 위젯 미리보기 -->
+    <section class="hub-section" aria-labelledby="previewTitle">
+      <div class="section-head">
+        <h2 class="section-title" id="previewTitle"><span class="section-title-ic" data-icon="image" data-icon-size="16"></span>위젯 5종 미리보기</h2>
+        <div class="seg preview-size-seg" role="group" aria-label="미리보기 화면 크기">
+          <button type="button" class="seg-btn is-active" data-size="desktop" aria-pressed="true"><span data-icon="monitor" data-icon-size="14"></span>데스크톱</button>
+          <button type="button" class="seg-btn" data-size="mobile" aria-pressed="false"><span data-icon="book" data-icon-size="14"></span>모바일 375</button>
+        </div>
+      </div>
+      <div class="hub-tabs" id="hubTabs" role="tablist" aria-label="위젯 선택"></div>
+      <div class="preview-grid">
+        <div class="preview-info" id="previewInfo"></div>
+        <div class="preview-stage">
+          <div class="browser-frame" id="browserFrame">
+            <div class="browser-bar">
+              <span class="browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="browser-url" id="browserUrl">panel.html?embed=1</span>
+            </div>
+            <iframe id="previewFrame" title="위젯 미리보기" src="about:blank"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 데이터 관리 -->
+    <section class="hub-section" aria-labelledby="dataTitle">
+      <div class="section-head">
+        <h2 class="section-title" id="dataTitle"><span class="section-title-ic" data-icon="bookmark" data-icon-size="16"></span>내 책장 데이터</h2>
+        <div class="section-actions">
+          <button type="button" class="btn btn-sm btn-soft" id="addBookBtn"><span data-icon="plus" data-icon-size="14"></span><span>책 추가</span></button>
+          <button type="button" class="btn btn-sm" id="addQuoteBtn"><span data-icon="plus" data-icon-size="14"></span><span>구절 추가</span></button>
+          <button type="button" class="btn btn-sm" id="exportBtn"><span data-icon="download" data-icon-size="14"></span><span>JSON 내보내기</span></button>
+          <button type="button" class="btn btn-sm" id="importBtn"><span data-icon="refresh" data-icon-size="14"></span><span>JSON 가져오기</span></button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
+        </div>
+      </div>
+      <div class="data-grid">
+        <div class="data-card">
+          <div class="data-card-head">
+            <div class="data-card-title"><span data-icon="book" data-icon-size="15"></span><span>책 목록</span></div>
+            <span class="data-count" id="bookCount"></span>
+          </div>
+          <div id="bookList"></div>
+        </div>
+        <div class="data-card">
+          <div class="data-card-head">
+            <div class="data-card-title"><span data-icon="quote" data-icon-size="15"></span><span>인상 깊은 구절</span></div>
+            <span class="data-count" id="quoteCount"></span>
+          </div>
+          <div id="quoteList"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="hub-footer">
+      <span>수진님의 인생책장 · 개인용으로 만든 오리지널 독서 기록 위젯</span>
+      <span>모든 기록은 이 브라우저에만 저장돼요 · JSON으로 백업하고 다시 불러올 수 있어요</span>
+    </footer>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/common.js"></script>
+  <script src="assets/js/book-form.js"></script>
+  <script src="assets/js/quote-form.js"></script>
+  <script src="assets/js/index.js"></script>
+</body>
+</html>

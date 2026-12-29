@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko" data-font="serif" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fffbf5">
+<title>단독 인용 · 수진님의 인생책장</title>
+<script>
+(function(){try{var d=document.documentElement;var f=localStorage.getItem('sujin-bookshelf:font');d.dataset.font=f==='gothic'?'gothic':'serif';var m=localStorage.getItem('sujin-bookshelf:mode')||'auto';var t=m;if(m==='auto'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}d.dataset.theme=t;if(/[?&]embed=1/.test(location.search)||window.self!==window.top){d.classList.add('is-embed');}}catch(e){document.documentElement.dataset.font='serif';document.documentElement.dataset.theme='light';}})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Hahmlet:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/common.css">
+<link rel="stylesheet" href="assets/css/quote.css">
+</head>
+<body class="page-quote">
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="수진님의 인생책장 홈">
+      <span class="brand-mark" data-icon="book" data-icon-size="18"></span>
+      <span class="brand-name">수진님의 인생책장</span>
+    </a>
+    <span class="topbar-sep" aria-hidden="true"></span>
+    <span class="topbar-page">단독 인용</span>
+    <div class="topbar-spacer"></div>
+    <div class="topbar-actions">
+      <button type="button" class="icon-btn" data-settings-trigger aria-label="글꼴·화면 모드 설정" title="설정"><span data-icon="gear" data-icon-size="18"></span></button>
+    </div>
+  </header>
+
+  <main class="quote-wrap">
+    <div class="quote-bar">
+      <div class="quote-bar-left">
+        <span class="quote-bar-label">디자인</span>
+        <div class="seg seg--design" role="group" aria-label="인용 카드 디자인">
+          <button type="button" class="seg-btn" data-design="simple" aria-pressed="false"><span data-icon="quote" data-icon-size="13"></span>심플</button>
+          <button type="button" class="seg-btn" data-design="sticky" aria-pressed="false"><span data-icon="bookmark" data-icon-size="13"></span>포스트잇</button>
+        </div>
+      </div>
+      <button type="button" class="btn btn-sm" id="addQuoteBtn"><span data-icon="plus" data-icon-size="15"></span><span>구절 추가</span></button>
+    </div>
+
+    <div class="quote-stage">
+      <div class="quote-card-slot" id="quoteSlot" aria-live="polite"></div>
+      <p class="quote-hint" id="quoteHint"></p>
+    </div>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/common.js"></script>
+  <script src="assets/js/book-form.js"></script>
+  <script src="assets/js/quote-form.js"></script>
+  <script src="assets/js/quote.js"></script>
+</body>
+</html>
