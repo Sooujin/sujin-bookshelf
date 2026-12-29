@@ -29,13 +29,16 @@
   </header>
 
   <main class="award-wrap">
-    <div class="award-toolbar">
-      <div class="chips" id="awardYears" role="tablist" aria-label="어워드 연도 선택"></div>
-      <div class="award-toolbar-right">
-        <span class="award-sub">카드를 누르면 수상작을 바꿀 수 있습니다</span>
-        <button type="button" class="btn btn-sm btn-primary" id="saveAwardBtn"><span data-icon="image" data-icon-size="14"></span><span>4:5 카드 저장</span></button>
+    <header class="award-head">
+      <div class="award-head-main">
+        <h1 class="award-title" id="awardTitle">2026 awards</h1>
+        <p class="award-sub" id="awardSub">한 해 동안 마음을 울린 책과 문장들 · 각 열을 누르면 바꿀 수 있어요</p>
       </div>
-    </div>
+      <div class="award-tools">
+        <div class="chips award-years" id="awardYears" role="tablist" aria-label="어워드 연도 선택"></div>
+        <button type="button" class="award-save" id="saveAwardBtn"><span data-icon="download" data-icon-size="13"></span><span>4:5 저장</span></button>
+      </div>
+    </header>
 
     <div class="award-grid" id="awardGrid"></div>
   </main>

@@ -1,7 +1,7 @@
 /*!
  * 수진님의 인생책장 — award.js (연간 독서 어워드 & 4:5 카드)
- * - 문학 · 비문학 · 구절 · 작가 4부문 에디토리얼 그리드 (각 책 컬러 자동 매칭)
- * - 4:5 북스타그램 카드 이미지 저장 (Canvas → PNG · 갤러리 전시 포스터 톤)
+ * - 문학 · 비문학 · 구절 · 작가 4열 오픈 갤러리 (테두리 박스·배지 없음 · 열마다 1px 헤어라인)
+ * - 4:5 이미지 저장 (Canvas → PNG · 순백 4열 잡지 포스터)
  */
 (function () {
   'use strict';
@@ -50,6 +50,18 @@
     return { book: b, color: b.color };
   }
 
+  /* 한 작가의 책 목록 (대표 책 먼저, 나머지는 최근 완독순) */
+  function authorBooks(book, authorName) {
+    var all = Store.getBooks().filter(function (x) {
+      return ((x.author || '').trim() || '작가 미상') === authorName;
+    });
+    var others = all.filter(function (x) { return x.id !== book.id; });
+    others.sort(function (a, b) {
+      return String(b.finishDate || '').localeCompare(String(a.finishDate || '')) || String(a.title).localeCompare(String(b.title), 'ko');
+    });
+    return [book].concat(others);
+  }
+
   function renderYears() {
     var ys = getYears();
     els.yearChips.innerHTML = ys.map(function (y) {
@@ -59,49 +71,59 @@
   }
 
   function renderGrid() {
-    var html = CATS.map(function (cat, ci) {
+    var titleEl = document.getElementById('awardTitle');
+    if (titleEl) titleEl.textContent = viewYear + ' awards';
+
+    var html = CATS.map(function (cat) {
       var data = awardData(cat.key, viewYear);
       var c = data ? C.norm(data.color) : '#DCDCD6';
       var ink = data ? C.inkFor(c) : '#9A9A96';
       var head = '<div class="aw-head">' +
-        '<span class="aw-seal" aria-hidden="true">' + UI.icon(cat.icon, 14) + '</span>' +
-        '<div class="aw-head-txt"><span class="aw-year">' + viewYear + ' · ' + String(ci + 1).padStart(2, '0') + ' ' + cat.en + '</span><h2 class="aw-cat">' + cat.title + '</h2></div>' +
-        '<span class="aw-edit">' + (data ? '바꾸기' : '고르기') + UI.icon('chevronRight', 11) + '</span>' +
+        '<h2 class="aw-cat">' + cat.title + '</h2>' +
+        '<span class="aw-caret" aria-hidden="true">' + UI.icon('chevronDown', 10) + '</span>' +
       '</div>';
 
       if (!data) {
-        return '<article class="award-card is-empty" role="button" tabindex="0" data-cat="' + cat.key + '" style="--c:#DCDCD6;--c-ink:#9A9A96">' + head +
-          '<div class="award-empty-body"><span class="award-empty-plus">' + UI.icon('plus', 16) + '</span>' +
-          '<div><div class="award-empty-title">' + cat.empty + '</div><div class="award-empty-desc">' + cat.desc + '</div></div></div>' +
+        return '<article class="award-card is-empty" role="button" tabindex="0" data-cat="' + cat.key + '" style="--c:#DCDCD6;--c-ink:#9A9A96" aria-label="' + cat.title + '. ' + cat.desc + '. 눌러서 고르기">' + head +
+          '<div class="aw-body aw-body--empty">' +
+            '<span class="aw-empty-plus" aria-hidden="true">' + UI.icon('plus', 20) + '</span>' +
+            '<span class="aw-empty-title">수상작을 골라 주세요</span>' +
+            '<span class="aw-empty-desc">' + cat.desc + '</span>' +
+          '</div>' +
         '</article>';
       }
 
       var body = '', note = '';
       if (cat.key === 'quote') {
-        body = '<div class="aw-body"><div style="min-width:0;flex:1">' +
-          '<span class="aw-quote-mark" aria-hidden="true">“</span>' +
-          '<div class="aw-quote-text">' + esc(data.quote.text) + '</div>' +
-          '<div class="aw-quote-meta">' + esc(data.book.title) + (data.book.author ? ' · ' + esc(data.book.author) : '') +
-          (data.quote.page ? ' <span>p. ' + data.quote.page + '</span>' : '') + '</div>' +
-        '</div></div>';
+        body = '<div class="aw-body aw-body--quote">' +
+          '<blockquote class="aw-quote-text">' + esc(data.quote.text) + '</blockquote>' +
+          '<div class="aw-quote-meta"><b>' + esc(data.book.title) + '</b>' +
+            (data.book.author ? ' · ' + esc(data.book.author) : '') +
+            (data.quote.page ? ' <span>p. ' + data.quote.page + '</span>' : '') +
+          '</div>' +
+        '</div>';
+        note = data.book.review ? esc(data.book.review) : '';
       } else if (cat.key === 'author') {
         var ab = data.book;
-        body = '<div class="aw-body"><div class="aw-cover">' + UI.coverHTML(ab, 'cover--md') + '</div>' +
-          '<div class="aw-info"><div class="aw-author-big">' + esc(data.author) + '</div>' +
-          '<div class="aw-author">『' + esc(ab.title) + '』의 작가</div>' +
-          '<div class="aw-meta">' + (ab.rating > 0 ? UI.starsHTML(ab.rating, { small: true }) + '<span>' + ab.rating + '</span>' : '') +
-          (ab.genre ? '<span>' + esc(ab.genre) + '</span>' : '') + '</div></div></div>';
+        var mini = authorBooks(ab, data.author).slice(0, 4);
+        body = '<div class="aw-body aw-body--author">' +
+          '<div class="aw-author-name">' + esc(data.author) + '</div>' +
+          '<span class="aw-author-rule" aria-hidden="true"></span>' +
+          '<div class="aw-author-sub">『' + esc(ab.title) + '』의 작가</div>' +
+          (mini.length > 1 ? '<div class="aw-author-covers">' + mini.map(function (x) { return UI.coverHTML(x, 'cover--aw-mini'); }).join('') + '</div>' : '') +
+        '</div>';
         note = ab.review ? esc(ab.review) : '';
       } else {
         var b = data.book;
         var meta = [];
         if (b.genre) meta.push(esc(b.genre));
         if (b.pages) meta.push(b.pages + '쪽');
-        body = '<div class="aw-body"><div class="aw-cover">' + UI.coverHTML(b, 'cover--md') + '</div>' +
-          '<div class="aw-info"><div class="aw-book">' + esc(b.title) + '</div>' +
+        body = '<div class="aw-body">' +
+          '<div class="aw-cover">' + UI.coverHTML(b, 'cover--aw') + '</div>' +
+          '<div class="aw-book">' + esc(b.title) + '</div>' +
           '<div class="aw-author">' + esc(b.author || '작가 미상') + '</div>' +
-          '<div class="aw-meta">' + (b.rating > 0 ? UI.starsHTML(b.rating, { small: true }) + '<span>' + b.rating + '</span>' : '') +
-          (meta.length ? '<span>' + meta.join(' · ') + '</span>' : '') + '</div></div></div>';
+          (meta.length ? '<div class="aw-meta">' + meta.join(' · ') + '</div>' : '') +
+        '</div>';
         note = b.review ? esc(b.review) : '';
       }
 
@@ -250,7 +272,7 @@
   }
 
   /* ============================================================
-   * 4:5 어워드 카드 이미지 (1080 × 1350) — 갤러리 전시 포스터 톤
+   * 4:5 어워드 포스터 (1080 × 1350) — 순백 4열 미니멀 에디토리얼
    * ============================================================ */
   function drawSpaced(ctx, text, x, y, spacing, align) {
     var chars = Array.from(String(text || ''));
@@ -267,227 +289,196 @@
     return total;
   }
 
-  function drawRatingRow(ctx, rating, x, cy, size) {
-    var gap = 3, n = 5;
-    var total = n * size + (n - 1) * gap;
-    var i;
-    for (i = 0; i < n; i++) UI.drawStarShape(ctx, x + i * (size + gap) + size / 2, cy, size / 2, 0.46, false, '#C9C9C3');
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x - 1, cy - size, total * (Math.max(0, Math.min(5, rating)) / 5) + 1, size * 2);
-    ctx.clip();
-    for (i = 0; i < n; i++) UI.drawStarShape(ctx, x + i * (size + gap) + size / 2, cy, size / 2, 0.46, true, '#A9843C');
-    ctx.restore();
-
-    var num = Number(rating).toFixed(1).replace(/\.0$/, '.0');
-    ctx.save();
-    ctx.font = UI.canvasFont('ui', 600, Math.round(size * 0.85));
-    ctx.fillStyle = '#686866';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(num, x + total + 8, cy + 1);
-    var nw = ctx.measureText(num).width;
-    ctx.restore();
-    return total + 8 + nw;
-  }
-
   function renderAwardImage(year) {
-    var W = 1080, H = 1350, M = 64;
-    var caseW = W - M * 2;
-    var cardTop = 312, cardBottom = 1214;
-    var cardW = caseW / 2;
-    var cardH = (cardBottom - cardTop) / 2;
+    var W = 1080, H = 1350, M = 60;
+    var innerW = W - M * 2;
+    var gap = 26;
+    var colW = (innerW - gap * 3) / 4;
+    var topY = 312, bottomY = 1094;
 
     var entries = CATS.map(function (cat) { return { cat: cat, data: awardData(cat.key, year) }; });
     if (!entries.some(function (e) { return e.data; })) { UI.toast('어워드를 먼저 하나 이상 골라 주세요.'); return Promise.resolve(null); }
 
     var usedBooks = [];
-    entries.forEach(function (e) { if (e.data && e.data.book) usedBooks.push(e.data.book); });
+    entries.forEach(function (e) {
+      if (!e.data) return;
+      usedBooks.push(e.data.book);
+      if (e.cat.key === 'author') {
+        authorBooks(e.data.book, e.data.author).slice(0, 4).forEach(function (b) { usedBooks.push(b); });
+      }
+    });
 
     return UI.canvasFontsReady().then(function () { return UI.loadBookImages(usedBooks); }).then(function (images) {
       var canvas = document.createElement('canvas');
       canvas.width = W; canvas.height = H;
       var ctx = canvas.getContext('2d');
 
-      /* ---------- 배경 ---------- */
+      /* ---------- 순백 배경 ---------- */
       UI.drawPaperBackground(ctx, W, H);
 
-      /* ---------- 마스트헤드 ---------- */
-      ctx.fillStyle = '#111111';
-      ctx.fillRect(M, 54, caseW, 1.5);
-
-      ctx.fillStyle = '#111111';
-      ctx.fillRect(M, 78, 30, 30);
-      ctx.save();
-      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      var bx = M + 7, by = 87;
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.quadraticCurveTo(bx + 4, by - 1.5, bx + 8, by + 1.5);
-      ctx.quadraticCurveTo(bx + 12, by - 1.5, bx + 16, by);
-      ctx.lineTo(bx + 16, by + 12);
-      ctx.quadraticCurveTo(bx + 12, by + 10.5, bx + 8, by + 13);
-      ctx.quadraticCurveTo(bx + 4, by + 10.5, bx, by + 12);
-      ctx.closePath(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(bx + 8, by + 1.5); ctx.lineTo(bx + 8, by + 13); ctx.stroke();
-      ctx.restore();
-
-      ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-      ctx.fillStyle = '#111111'; ctx.font = UI.canvasFont('display', 600, 24);
-      ctx.fillText(UI.ellipsize(ctx, UI.getShelfTitle(), caseW - 44 - 170), M + 44, 93);
-
       var now = new Date();
-      ctx.textAlign = 'right'; ctx.fillStyle = '#9A9A96'; ctx.font = UI.canvasFont('ui', 400, 13);
-      ctx.fillText(now.getFullYear() + '. ' + (now.getMonth() + 1) + '. ' + now.getDate() + ' 기록', W - M, 93);
+      var dateStr = now.getFullYear() + '. ' + (now.getMonth() + 1) + '. ' + now.getDate();
 
+      /* ---------- 머리말 ---------- */
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#9A9A96'; ctx.font = UI.canvasFont('ui', 600, 12);
-      drawSpaced(ctx, 'ANNUAL READING AWARDS', M, 158, 3, 'left');
+      ctx.fillStyle = '#111111';
+      ctx.font = UI.canvasFont('display', 600, 68);
+      ctx.fillText(year + ' awards', M - 3, 156);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#9A9A96';
+      ctx.font = UI.canvasFont('ui', 400, 16);
+      ctx.fillText(dateStr + ' 기록', W - M, 154);
 
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#111111'; ctx.font = UI.canvasFont('display', 600, 54);
-      ctx.fillText(UI.ellipsize(ctx, year + ' 독서 어워드', caseW), M - 2, 220);
+      ctx.fillStyle = '#9A9A96';
+      ctx.font = UI.canvasFont('ui', 400, 18);
+      ctx.fillText('한 해 동안 마음을 울린 책과 문장들', M, 204);
 
-      ctx.fillStyle = '#686866'; ctx.font = UI.canvasFont('ui', 400, 15.5);
-      ctx.fillText('한 해 동안 마음을 울린 책과 문장들', M, 256);
+      function drawHLine(x, y, w, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, 1); }
 
-      ctx.fillStyle = '#E4E4E0';
-      ctx.fillRect(M, 282, caseW, 1);
-
-      /* ---------- 4분할 그리드 ---------- */
-      ctx.strokeStyle = '#DCDCD6'; ctx.lineWidth = 1;
-      ctx.strokeRect(M + 0.5, cardTop + 0.5, caseW - 1, cardBottom - cardTop - 1);
-      ctx.beginPath();
-      ctx.moveTo(M + cardW + 0.5, cardTop); ctx.lineTo(M + cardW + 0.5, cardBottom);
-      ctx.moveTo(M, cardTop + cardH + 0.5); ctx.lineTo(W - M, cardTop + cardH + 0.5);
-      ctx.stroke();
-      ctx.fillStyle = '#111111';
-      ctx.fillRect(M, cardTop, caseW, 1);
-
-      function drawHead(cx, cy, cat, ci, accent, ink, empty) {
-        // 책등 스와치
-        if (empty) {
-          ctx.fillStyle = '#F6F6F4'; ctx.fillRect(cx + 24, cy + 22, 30, 42);
-          ctx.strokeStyle = '#E4E4E0'; ctx.lineWidth = 1; ctx.strokeRect(cx + 24.5, cy + 22.5, 29, 41);
+      function drawCoverIn(b, cx, top, maxW, maxH) {
+        var img = images[b.id];
+        if (img && img.naturalWidth > 0) {
+          var ar = img.naturalWidth / img.naturalHeight;
+          var dw = maxW, dh = maxW / ar;
+          if (dh > maxH) { dh = maxH; dw = maxH * ar; }
+          var dx = cx - dw / 2, dy = top + (maxH - dh) / 2;
+          ctx.save();
+          ctx.shadowColor = 'rgba(17,17,17,0.16)';
+          ctx.shadowBlur = 18;
+          ctx.shadowOffsetY = 8;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(dx, dy, dw, dh);
+          ctx.restore();
+          try { ctx.drawImage(img, dx, dy, dw, dh); } catch (e) {}
+          ctx.save();
+          ctx.strokeStyle = 'rgba(17,17,17,0.08)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(dx + 0.5, dy + 0.5, Math.max(0, dw - 1), Math.max(0, dh - 1));
+          ctx.restore();
         } else {
-          ctx.fillStyle = accent; ctx.fillRect(cx + 24, cy + 22, 30, 42);
-          ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(cx + 24, cy + 22, 3, 42);
-          ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(cx + 27, cy + 22, 1, 42);
+          var w = 164, h = 238;
+          if (w > maxW) { w = maxW; h = w * 1.45; }
+          if (h > maxH) { h = maxH; w = h / 1.45; }
+          var x = cx - w / 2, y = top + (maxH - h) / 2;
+          UI.drawCoverCanvas(ctx, b, x, y, w, h, null);
         }
-        ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-        ctx.fillStyle = '#9A9A96'; ctx.font = UI.canvasFont('ui', 600, 9.5);
-        drawSpaced(ctx, year + ' · ' + String(ci + 1).padStart(2, '0') + ' ' + cat.en.toUpperCase(), cx + 66, cy + 38, 1.6, 'left');
-        ctx.fillStyle = empty ? '#686866' : '#111111';
-        ctx.font = UI.canvasFont('display', 600, 21);
-        ctx.fillText(cat.title, cx + 66, cy + 67);
-        ctx.fillStyle = '#E4E4E0';
-        ctx.fillRect(cx + 24, cy + 80, cardW - 48, 1);
       }
 
-      function drawEmptyCard(cx, cy, cat, ci) {
-        drawHead(cx, cy, cat, ci, '#DCDCD6', '#9A9A96', true);
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#9A9A96'; ctx.font = UI.canvasFont('ui', 400, 13);
-        ctx.fillText('아직 고르지 않았어요', cx + cardW / 2, cy + cardH / 2 + 30);
-      }
-
-      function drawCard(cx, cy, cat, ci, data) {
-        var b = data.book;
-        var c = C.norm(b.color);
-        var ink = C.inkFor(c);
-
-        drawHead(cx, cy, cat, ci, c, ink, false);
-
-        if (cat.key === 'quote') {
-          // 인용 부호
-          ctx.fillStyle = c; ctx.font = '700 54px Georgia, "Times New Roman", serif';
-          ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-          ctx.fillText('“', cx + 24, cy + 138);
-
-          var qx = cx + 24, qw = cardW - 48;
-          ctx.fillStyle = '#111111';
-          ctx.font = UI.canvasFont('quote', 700, 19.5);
-          var qLines = UI.wrapLines(ctx, data.quote.text, qw - 16, 5);
-          // 왼쪽 컬러 헤어라인
-          ctx.fillStyle = c; ctx.fillRect(qx, cy + 150, 2, Math.max(1, qLines.length) * 32 - 4);
-          ctx.fillStyle = '#111111';
-          ctx.font = UI.canvasFont('quote', 700, 19.5);
-          var qy = cy + 170;
-          qLines.forEach(function (line) { ctx.fillText(line, qx + 16, qy); qy += 32; });
-
-          ctx.fillStyle = '#686866'; ctx.font = UI.canvasFont('ui', 500, 10.5);
-          var qmeta = data.book.title + (data.book.author ? ' · ' + data.book.author : '') + (data.quote.page ? '  p. ' + data.quote.page : '');
-          ctx.fillText(UI.ellipsize(ctx, qmeta, qw), qx, cy + cardH - 30);
-        } else {
-          // 표지
-          UI.drawCoverCanvas(ctx, b, cx + 24, cy + 100, 104, 148, images[b.id]);
-
-          var ix = cx + 144, iw = cardW - 144 - 24;
-          var ty = cy + 122;
-          if (cat.key === 'author') {
-            ctx.fillStyle = '#111111'; ctx.font = UI.canvasFont('display', 600, 26);
-            var aLines = UI.wrapLines(ctx, data.author, iw, 2);
-            aLines.forEach(function (line) { ctx.fillText(line, ix, ty); ty += 33; });
-            ctx.fillStyle = '#686866'; ctx.font = UI.canvasFont('ui', 400, 11.5);
-            ctx.fillText(UI.ellipsize(ctx, '『' + b.title + '』의 작가', iw), ix, ty + 4);
-            ty += 30;
-          } else {
-            ctx.fillStyle = '#111111'; ctx.font = UI.canvasFont('display', 600, 22);
-            var tLines = UI.wrapLines(ctx, b.title, iw, 2);
-            tLines.forEach(function (line) { ctx.fillText(line, ix, ty); ty += 29; });
-            ctx.fillStyle = '#686866'; ctx.font = UI.canvasFont('ui', 400, 11.5);
-            ctx.fillText(UI.ellipsize(ctx, b.author || '작가 미상', iw), ix, ty + 3);
-            ty += 26;
-          }
-
-          // 별점 + 장르
-          var metaY = ty + 22;
-          var used = 0;
-          if (b.rating > 0) used = drawRatingRow(ctx, b.rating, ix, metaY, 13);
-          var metaTxt = [];
-          if (b.genre) metaTxt.push(b.genre);
-          if (b.pages) metaTxt.push(b.pages + '쪽');
-          if (metaTxt.length) {
-            ctx.fillStyle = '#9A9A96'; ctx.font = UI.canvasFont('ui', 400, 10.5);
-            ctx.textBaseline = 'middle';
-            var mt = UI.ellipsize(ctx, metaTxt.join(' · '), Math.max(40, iw - used - (used ? 12 : 0)));
-            ctx.fillText(mt, ix + used + (used ? 12 : 0), metaY + 1);
-            ctx.textBaseline = 'alphabetic';
-          }
-
-          // 한줄평
-          if (b.review) {
-            var nx = cx + 24, nw = cardW - 48;
-            ctx.fillStyle = c; ctx.fillRect(nx, cy + cardH - 92, 2, 60);
-            ctx.fillStyle = '#686866'; ctx.font = UI.canvasFont('body', 400, 13.5);
-            var nLines = UI.wrapLines(ctx, '“' + b.review + '”', nw - 16, 2);
-            var ny = cy + cardH - 74;
-            nLines.forEach(function (line) { ctx.fillText(line, nx + 16, ny); ny += 22; });
-          }
-        }
+      function drawNote(text, x, w) {
+        if (!text) return;
+        ctx.save();
+        ctx.font = UI.canvasFont('body', 400, 19);
+        ctx.fillStyle = '#686866';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        var lines = UI.wrapLines(ctx, '“' + text + '”', w, 3);
+        var lh = 32;
+        var startY = (bottomY - 28) - (lines.length - 1) * lh;
+        lines.forEach(function (line, i) { ctx.fillText(line, x, startY + i * lh); });
+        ctx.restore();
       }
 
       entries.forEach(function (e, i) {
-        var col = i % 2, row = Math.floor(i / 2);
-        var cx = M + col * cardW;
-        var cy = cardTop + row * cardH;
-        if (e.data) drawCard(cx, cy, e.cat, i, e.data);
-        else drawEmptyCard(cx, cy, e.cat, i);
+        var x = M + i * (colW + gap);
+        var cx = x + colW / 2;
+        var cat = e.cat, data = e.data;
+
+        drawHLine(x, topY, colW, '#C9C9C3');
+        drawHLine(x, bottomY, colW, '#C9C9C3');
+
+        /* 열 제목 — 가운데 정렬 */
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#111111';
+        ctx.font = UI.canvasFont('ui', 600, 21);
+        ctx.fillText(cat.title, cx, topY + 48);
+
+        if (!data) {
+          ctx.fillStyle = '#9A9A96';
+          ctx.font = UI.canvasFont('ui', 400, 18);
+          ctx.textAlign = 'center';
+          ctx.fillText('아직 고르지 않았어요', cx, topY + 258);
+          return;
+        }
+
+        var b = data.book;
+
+        if (cat.key === 'quote') {
+          var qx = x + 10, qtx = qx + 17, qw = colW - 29;
+          ctx.font = UI.canvasFont('quote', 500, 22);
+          var qLines = UI.wrapLines(ctx, data.quote.text, qw, 7);
+          var qTop = topY + 94;
+          var qlh = 36;
+          ctx.fillStyle = '#111111';
+          ctx.fillRect(qx, qTop - 22, 1.5, (Math.max(1, qLines.length) - 1) * qlh + 34);
+          ctx.fillStyle = '#111111';
+          ctx.textAlign = 'left';
+          qLines.forEach(function (line, li) { ctx.fillText(line, qtx, qTop + li * qlh); });
+          var metaY = qTop + (qLines.length - 1) * qlh + 44;
+          ctx.font = UI.canvasFont('ui', 500, 15);
+          ctx.fillStyle = '#686866';
+          var metaTxt = data.book.title + (data.book.author ? ' · ' + data.book.author : '') + (data.quote.page ? '   p. ' + data.quote.page : '');
+          ctx.fillText(UI.ellipsize(ctx, metaTxt, colW - 8), qx, metaY);
+          drawNote(b.review, x + 2, colW - 4);
+        } else if (cat.key === 'author') {
+          ctx.fillStyle = '#111111';
+          ctx.font = UI.canvasFont('display', 600, 42);
+          var nLines = UI.wrapLines(ctx, data.author, colW - 10, 2);
+          var ny = topY + 122;
+          ctx.textAlign = 'center';
+          nLines.forEach(function (line, li) { ctx.fillText(line, cx, ny + li * 50); });
+          var after = ny + (nLines.length - 1) * 50;
+          drawHLine(cx - 15, after + 22, 30, '#C9C9C3');
+          ctx.fillStyle = '#686866';
+          ctx.font = UI.canvasFont('ui', 400, 16);
+          ctx.textAlign = 'center';
+          ctx.fillText(UI.ellipsize(ctx, '『' + b.title + '』의 작가', colW - 8), cx, after + 56);
+
+          var bs = authorBooks(b, data.author).slice(0, 4);
+          if (bs.length > 1) {
+            var mw = 42, mh = 60, mgap = 8;
+            var total = bs.length * mw + (bs.length - 1) * mgap;
+            var mx = cx - total / 2;
+            var mtop = after + 84;
+            bs.forEach(function (mb, mi) { drawCoverIn(mb, mx + mi * (mw + mgap) + mw / 2, mtop, mw, mh); });
+          }
+          drawNote(b.review, x + 2, colW - 4);
+        } else {
+          drawCoverIn(b, cx, topY + 82, 174, 254);
+          var titleTop = topY + 398;
+          ctx.fillStyle = '#111111';
+          ctx.font = UI.canvasFont('display', 600, 27);
+          ctx.textAlign = 'center';
+          var tLines = UI.wrapLines(ctx, b.title, colW - 8, 2);
+          tLines.forEach(function (line, li) { ctx.fillText(line, cx, titleTop + li * 36); });
+          ctx.fillStyle = '#686866';
+          ctx.font = UI.canvasFont('ui', 400, 17);
+          ctx.textAlign = 'center';
+          ctx.fillText(UI.ellipsize(ctx, b.author || '작가 미상', colW - 10), cx, titleTop + 66);
+          var metaArr = [];
+          if (b.genre) metaArr.push(b.genre);
+          if (b.pages) metaArr.push(b.pages + '쪽');
+          if (metaArr.length) {
+            ctx.fillStyle = '#9A9A96';
+            ctx.font = UI.canvasFont('ui', 400, 15);
+            ctx.fillText(UI.ellipsize(ctx, metaArr.join(' · '), colW - 10), cx, titleTop + 94);
+          }
+          drawNote(b.review, x + 2, colW - 4);
+        }
       });
 
       /* ---------- 푸터 ---------- */
-      ctx.fillStyle = '#111111';
-      ctx.fillRect(M, 1262, caseW, 1);
-
       var finishedCount = Store.getBooks().filter(function (b) {
         return b.status === 'finished' && b.finishDate && Number(b.finishDate.slice(0, 4)) === year;
       }).length;
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = '#686866'; ctx.font = UI.canvasFont('ui', 400, 14);
-      ctx.fillText('한 해 동안 ' + finishedCount + '권의 책을 만났어요  ·  ' + now.getFullYear() + '. ' + (now.getMonth() + 1) + '. ' + now.getDate() + ' 기록', M, 1298);
-      ctx.textAlign = 'right'; ctx.fillStyle = '#9A9A96'; ctx.font = UI.canvasFont('ui', 500, 10.5);
-      drawSpaced(ctx, UI.ellipsize(ctx, UI.getShelfTitle(), 400), W - M, 1296, 1.6, 'right');
+      ctx.fillStyle = '#686866'; ctx.font = UI.canvasFont('ui', 400, 15);
+      ctx.fillText('한 해 동안 ' + finishedCount + '권의 책을 만났어요  ·  ' + dateStr + ' 기록', M, bottomY + 96);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#9A9A96'; ctx.font = UI.canvasFont('ui', 500, 12);
+      drawSpaced(ctx, UI.ellipsize(ctx, UI.getShelfTitle(), 380), W - M, bottomY + 96, 1.6, 'right');
 
       return canvas;
     });

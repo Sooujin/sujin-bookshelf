@@ -29,6 +29,11 @@
   </header>
 
   <main class="quote-wrap">
+    <header class="quote-head">
+      <h1 class="quote-title">Quotes</h1>
+      <p class="quote-sub">마음에 남긴 문장</p>
+    </header>
+
     <div class="quote-bar">
       <div class="quote-bar-left">
         <span class="quote-bar-label">Design</span>
@@ -37,11 +42,17 @@
           <button type="button" class="seg-btn" data-design="sticky" aria-pressed="false"><span data-icon="pen" data-icon-size="12"></span>메모</button>
         </div>
       </div>
-      <button type="button" class="btn btn-sm" id="addQuoteBtn"><span data-icon="plus" data-icon-size="13"></span><span>구절 추가</span></button>
+      <button type="button" class="btn btn-sm quote-add" id="addQuoteBtn"><span data-icon="plus" data-icon-size="13"></span><span>구절 추가</span></button>
     </div>
 
     <div class="quote-stage">
       <div class="quote-card-slot" id="quoteSlot" aria-live="polite"></div>
+      <div class="quote-nav" id="quoteNav" hidden>
+        <button type="button" class="quote-nav-btn" id="quotePrev" aria-label="이전 문장"><span data-icon="chevronLeft" data-icon-size="16"></span></button>
+        <button type="button" class="quote-nav-btn" id="quoteNext" aria-label="다음 문장"><span data-icon="chevronRight" data-icon-size="16"></span></button>
+        <span class="quote-nav-sep" aria-hidden="true"></span>
+        <button type="button" class="quote-nav-btn quote-nav-edit" id="quoteEdit" aria-label="이 구절 수정" title="수정"><span data-icon="pen" data-icon-size="13"></span></button>
+      </div>
       <p class="quote-hint" id="quoteHint"></p>
     </div>
   </main>
