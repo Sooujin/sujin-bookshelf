@@ -1,23 +1,29 @@
 /*!
- * 수진님의 인생책장 — calendar.js (마스킹테이프 독서 캘린더)
- * - 각 책의 시작일~완독일(읽는 중이면 오늘까지)을 책 메인 컬러 마스킹테이프로 표시
- * - 테이프에 마우스를 올리거나 클릭하면 책 카드 팝오버
+ * 수진님의 인생책장 — calendar.js (마스킹테이프 독서 캘린더 + 감성 메모지 오버레이)
+ * - 각 책의 시작일~완독일(읽는 중이면 오늘까지)을 책 대표색의 반투명 파스텔 테이프로 표시
+ * - 완독일(읽는 중이면 오늘) 칸에 실제 책 표지 미니 썸네일
+ * - 표지/테이프에 마우스를 올리면: 확대된 표지 + 기울어진 반투명 메모지 2장(한줄평 · 기본 정보 + 별점 스티커)
+ * - 표지/메모장의 [수정 · 상세] 클릭(모바일 두 번째 탭) → 책 정보 수정 모달(book-form.js)
  */
 (function () {
   'use strict';
+
   var UI = window.BookshelfUI;
   var Store = window.BookshelfStore;
   var C = UI.Color;
   var esc = UI.escape;
 
+  var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var STAR_PATH = 'M12 2.7l2.85 5.9 6.5.9-4.72 4.55 1.15 6.45L12 17.45 6.22 20.5l1.15-6.45L2.65 9.5l6.5-.9z';
+
   var els = {};
   var today = new Date();
   var view = { y: today.getFullYear(), m: today.getMonth() };
-  var activePop = null;
-  var pinned = null;
-  var showTimer = null;
-  var hideTimer = null;
+  var memo = { el: null, bookId: null, pinned: false, anchor: null, hideTimer: null, showTimer: null, insideDown: false };
 
+  /* ------------------------------------------------------------
+   * 날짜 도우미
+   * ------------------------------------------------------------ */
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function isoOf(y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); }
   function isoOfDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -26,6 +32,52 @@
   function maxISO(a, b) { return a > b ? a : b; }
   function minISO(a, b) { return a < b ? a : b; }
 
+  /* ------------------------------------------------------------
+   * 색 도우미 — 책 대표색 → 파스텔 테이프색 / 중간 톤(별 포인트)
+   * ------------------------------------------------------------ */
+  function rgbToHsl(r, g, b) {
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var h = 0, s = 0, l = (max + min) / 2, d = max - min;
+    if (d) {
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+      else if (max === g) h = ((b - r) / d + 2) / 6;
+      else h = ((r - g) / d + 4) / 6;
+    }
+    return { h: h, s: s, l: l };
+  }
+  function hslToRgb(h, s, l) {
+    function hue(p, q, t) {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    }
+    if (s === 0) return { r: l * 255, g: l * 255, b: l * 255 };
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    var p = 2 * l - q;
+    return { r: hue(p, q, h + 1 / 3) * 255, g: hue(p, q, h) * 255, b: hue(p, q, h - 1 / 3) * 255 };
+  }
+  function pastel(hex) {
+    var c = C.hexToRgb(hex);
+    var x = rgbToHsl(c.r / 255, c.g / 255, c.b / 255);
+    var s = Math.max(0.28, Math.min(0.76, x.s * 1.35 + 0.16));
+    var o = hslToRgb(x.h, s, 0.78);
+    return C.rgbToHex(o.r, o.g, o.b);
+  }
+  function midTone(hex) {
+    var c = C.hexToRgb(hex);
+    var x = rgbToHsl(c.r / 255, c.g / 255, c.b / 255);
+    var s = Math.max(0.3, Math.min(0.72, x.s * 1.3 + 0.18));
+    var o = hslToRgb(x.h, s, 0.62);
+    return C.rgbToHex(o.r, o.g, o.b);
+  }
+
+  /* ------------------------------------------------------------
+   * 독서 기간
+   * ------------------------------------------------------------ */
   function getSpan(book) {
     if (book.status !== 'reading' && book.status !== 'finished') return null;
     if (!book.startDate) return null;
@@ -41,62 +93,186 @@
     return { start: book.startDate, end: end };
   }
 
-  function closePop() {
-    pinned = null;
-    if (activePop) { try { activePop.close(); } catch (e) {} activePop = null; }
+  /* ------------------------------------------------------------
+   * 메모지 오버레이
+   * ------------------------------------------------------------ */
+  function starSVG(cls) {
+    return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + STAR_PATH + '"/></svg>';
   }
+
+  function memoHTML(book) {
+    var c = C.norm(book.color);
+    var pc = pastel(c);
+    var dc = midTone(c);
+    var review = String(book.review || '').replace(/\s+/g, ' ').trim();
+    var rating = Math.max(0, Math.min(5, Number(book.rating) || 0));
+
+    var dateTxt = '';
+    if (book.status === 'finished' && book.finishDate) {
+      dateTxt = UI.fmtDate(book.finishDate) + ' 완독';
+    } else if (book.status === 'reading' && book.startDate) {
+      var days = Math.max(1, UI.daysBetween(book.startDate, UI.todayISO()));
+      dateTxt = UI.fmtDate(book.startDate, 'md') + ' 시작 · ' + days + '일째';
+    }
+
+    var stickers = '';
+    if (rating > 0) {
+      var on = Math.round(rating);
+      stickers = '<span class="memo-stickers" role="img" aria-label="별점 ' + rating + '점 (5점 만점)">';
+      for (var i = 0; i < 5; i++) stickers += starSVG('mstar' + (i < on ? ' is-on' : ''));
+      stickers += '</span>';
+    }
+
+    return '<div class="cal-memo__stage" style="--pc:' + pc + ';--dc:' + dc + ';--bc:' + c + '">' +
+      '<span class="cal-memo__star cal-memo__star--a" aria-hidden="true">' + starSVG('') + '</span>' +
+      '<span class="cal-memo__star cal-memo__star--b" aria-hidden="true">' + starSVG('') + '</span>' +
+      '<span class="cal-memo__star cal-memo__star--c" aria-hidden="true">' + starSVG('') + '</span>' +
+      '<button type="button" class="cal-memo__cover" data-memo-edit aria-label="' + esc(book.title) + ' 정보 수정">' +
+        UI.coverHTML(book, 'cover--cal-lg') +
+      '</button>' +
+      (review ? '<div class="cal-memo__note cal-memo__note--review" style="--rot:-2.2deg">' + esc(review) + '</div>' : '') +
+      '<div class="cal-memo__note cal-memo__note--info" style="--rot:2deg">' +
+        '<div class="memo-title">' + esc(book.title) + '</div>' +
+        (book.author ? '<div class="memo-author">' + esc(book.author) + '</div>' : '') +
+        (dateTxt ? '<div class="memo-date">' + esc(dateTxt) + '</div>' : '') +
+        '<button type="button" class="memo-edit" data-memo-edit>' + UI.icon('edit', 11) + '<span>수정 · 상세</span></button>' +
+        stickers +
+      '</div>' +
+    '</div>';
+  }
+
+  function positionMemo(el, anchor) {
+    if (!anchor || !anchor.getBoundingClientRect) return;
+    el.style.transform = 'translate3d(0px, 0px, 0)';
+    var parts = el.querySelectorAll('.cal-memo__cover, .cal-memo__note, .cal-memo__star');
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    var coverEl = el.querySelector('.cal-memo__cover');
+    for (var i = 0; i < parts.length; i++) {
+      var r = parts[i].getBoundingClientRect();
+      if (!r.width && !r.height) continue;
+      if (r.left < minX) minX = r.left;
+      if (r.top < minY) minY = r.top;
+      if (r.right > maxX) maxX = r.right;
+      if (r.bottom > maxY) maxY = r.bottom;
+    }
+    var cr = coverEl.getBoundingClientRect();
+    var ar = anchor.getBoundingClientRect();
+    var vw = window.innerWidth, vh = window.innerHeight, mg = 10;
+
+    /* 확대 표지가 미니 표지 위에 살짝 떠오르듯 중앙 정렬 */
+    var x = ar.left + ar.width / 2 - (cr.left + cr.width / 2);
+    var y = ar.top + ar.height / 2 - (cr.top + cr.height / 2);
+
+    if (x + minX < mg) x = mg - minX;
+    if (x + maxX > vw - mg) x = vw - mg - maxX;
+    if (y + minY < mg) y = mg - minY;
+    if (y + maxY > vh - mg) y = vh - mg - maxY;
+
+    el.style.transform = 'translate3d(' + Math.round(x) + 'px, ' + Math.round(y) + 'px, 0)';
+  }
+
+  function setActive(id) {
+    if (!els.weeks) return;
+    els.weeks.querySelectorAll('.is-active').forEach(function (n) { n.classList.remove('is-active'); });
+    if (!id) return;
+    els.weeks.querySelectorAll('.cal-cover, .tape').forEach(function (n) {
+      if (n.dataset.bookId === id) n.classList.add('is-active');
+    });
+  }
+
+  function coverElOf(id) {
+    var list = els.weeks.querySelectorAll('.cal-cover');
+    for (var i = 0; i < list.length; i++) if (list[i].dataset.bookId === id) return list[i];
+    return null;
+  }
+
+  function hideMemo() {
+    clearTimeout(memo.hideTimer);
+    clearTimeout(memo.showTimer);
+    if (memo.el) { memo.el.remove(); memo.el = null; }
+    memo.bookId = null; memo.pinned = false; memo.anchor = null;
+    setActive(null);
+  }
+
   function scheduleHide() {
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(function () {
-      if (pinned) return;
-      if (activePop) { try { activePop.close(); } catch (e) {} activePop = null; }
-    }, 230);
+    clearTimeout(memo.hideTimer);
+    if (memo.pinned) return;
+    memo.hideTimer = setTimeout(function () { if (!memo.pinned) hideMemo(); }, 220);
   }
 
-  function showPop(tape, bookId) {
-    if (activePop) { try { activePop.close(); } catch (e) {} activePop = null; }
-    var pop = UI.openBookPop(tape, bookId, {
-      align: 'start',
-      onClose: function () { activePop = null; pinned = null; }
-    });
-    if (!pop) return;
-    activePop = pop;
-    pop.el.addEventListener('mouseenter', function () { clearTimeout(hideTimer); });
-    pop.el.addEventListener('mouseleave', function () { if (!pinned) scheduleHide(); });
+  function showMemo(bookId, trigger, pinned) {
+    var book = Store.getBook(bookId);
+    if (!book) return;
+    clearTimeout(memo.showTimer); clearTimeout(memo.hideTimer);
+
+    var anchor = trigger;
+    if (trigger && trigger.classList && trigger.classList.contains('tape')) anchor = coverElOf(bookId) || trigger;
+
+    var same = memo.el && memo.bookId === bookId;
+    if (!same) {
+      if (memo.el) memo.el.remove();
+      var el = document.createElement('div');
+      el.className = 'cal-memo';
+      el.innerHTML = memoHTML(book);
+      document.body.appendChild(el);
+      memo.el = el; memo.bookId = bookId;
+
+      el.addEventListener('pointerenter', function (e) {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        clearTimeout(memo.hideTimer);
+      });
+      el.addEventListener('pointerleave', function (e) {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        if (!memo.pinned) scheduleHide();
+      });
+      el.addEventListener('pointerdown', function () {
+        memo.insideDown = true;
+        setTimeout(function () { memo.insideDown = false; }, 500);
+      });
+      el.addEventListener('click', function (e) {
+        var ed = e.target.closest ? e.target.closest('[data-memo-edit]') : null;
+        if (ed) { e.stopPropagation(); openEdit(bookId); }
+      });
+      var img = el.querySelector('.cover-img');
+      if (img && !img.complete) {
+        img.addEventListener('load', function () { if (memo.el === el && memo.anchor) positionMemo(el, memo.anchor); });
+      }
+    }
+
+    memo.pinned = !!pinned;
+    memo.anchor = anchor;
+    positionMemo(memo.el, anchor);
+    memo.el.classList.add('is-open');
+    setActive(bookId);
   }
 
-  function bindTapes() {
-    els.weeks.querySelectorAll('.tape').forEach(function (tape) {
-      tape.addEventListener('mouseenter', function () {
-        clearTimeout(hideTimer);
-        clearTimeout(showTimer);
-        if (pinned) return;
-        showTimer = setTimeout(function () { if (!pinned) showPop(tape, tape.dataset.bookId); }, 110);
-      });
-      tape.addEventListener('mouseleave', function () {
-        clearTimeout(showTimer);
-        if (!pinned) scheduleHide();
-      });
-      tape.addEventListener('click', function (e) {
-        e.stopPropagation();
-        clearTimeout(showTimer);
-        clearTimeout(hideTimer);
-        var id = tape.dataset.bookId;
-        if (pinned === id && activePop) { closePop(); return; }
-        pinned = id;
-        showPop(tape, id);
-      });
-    });
+  function scheduleShow(id, trigger) {
+    clearTimeout(memo.showTimer); clearTimeout(memo.hideTimer);
+    if (memo.el && memo.bookId === id) return;
+    memo.showTimer = setTimeout(function () { showMemo(id, trigger, false); }, 90);
+  }
+
+  function openEdit(bookId) {
+    hideMemo();
+    if (typeof UI.openBookForm === 'function') {
+      try { UI.openBookForm({ bookId: bookId }); } catch (e) {}
+    }
+  }
+
+  /* ------------------------------------------------------------
+   * 렌더링
+   * ------------------------------------------------------------ */
+  function coverBtnHTML(book) {
+    return '<button type="button" class="cal-cover" data-book-id="' + esc(book.id) + '" aria-label="' + esc(book.title) + ', 메모지 열기">' +
+      UI.coverHTML(book, 'cover--cal-mini') + '</button>';
   }
 
   function render() {
-    closePop();
-    clearTimeout(showTimer);
-    clearTimeout(hideTimer);
+    hideMemo();
 
     var y = view.y, m = view.m;
-    els.title.textContent = y + '년 ' + (m + 1) + '월';
-    if (els.en) els.en.textContent = (UI.MONTHS_EN[m] || '') + ' ' + y;
+    els.title.textContent = MONTHS_SHORT[m] + "' " + y;
+    if (els.sub) els.sub.textContent = y + '년 ' + (m + 1) + '월';
 
     var books = Store.getBooks();
     var spans = [];
@@ -112,9 +288,9 @@
       .map(function (s) {
         return { book: s.book, start: s.start, end: s.end, cs: maxISO(s.start, monthStart), ce: minISO(s.end, monthEnd) };
       })
-      .sort(function (a, b) { return a.cs.localeCompare(b.cs); });
+      .sort(function (a, b) { return a.cs.localeCompare(b.cs) || b.ce.localeCompare(a.ce); });
 
-    /* ---- 요약 + 범례 ---- */
+    /* ---- 요약 ---- */
     var totalDays = 0;
     monthSegs.forEach(function (s) { totalDays += diffDays(s.cs, s.ce) + 1; });
     if (monthSegs.length) {
@@ -122,7 +298,6 @@
     } else {
       var extra = '';
       if (spans.length) {
-        // 기록이 있는 가장 가까운 달로 이동 버튼
         var curIdx = y * 12 + m;
         var best = null, bestDist = Infinity;
         spans.forEach(function (s) {
@@ -138,17 +313,46 @@
       if (jump && best) jump.addEventListener('click', function () { view = { y: best.y, m: best.m }; render(); });
     }
 
+    /* ---- 범례 ---- */
     els.legend.innerHTML = monthSegs.length
       ? monthSegs.map(function (s) {
           var c = C.norm(s.book.color);
-          return '<span class="legend-item"><span class="legend-dot" style="--c:' + c + '"></span>' + esc(s.book.title) + '</span>';
+          return '<span class="legend-item"><span class="legend-dot" style="--tc:' + pastel(c) + '"></span>' + esc(s.book.title) + '</span>';
         }).join('')
       : '';
 
-    /* ---- 달력 ---- */
-    var firstDow = new Date(y, m, 1).getDay();
+    /* ---- 미니 표지 날짜(완독일 / 읽는 중이면 오늘) ---- */
+    var coverAnchor = {};
+    monthSegs.forEach(function (s) {
+      var b = s.book, anchor;
+      if (b.status === 'finished') {
+        anchor = s.end;
+      } else {
+        var t = UI.todayISO();
+        anchor = t < s.start ? s.start : t;
+        if (anchor > monthEnd) {
+          if (s.start >= monthStart && s.start <= monthEnd) anchor = s.start;
+          else anchor = monthEnd;
+        }
+      }
+      if (anchor >= monthStart && anchor <= monthEnd) coverAnchor[b.id] = anchor;
+    });
+    var coversByDate = {};
+    monthSegs.forEach(function (s) {
+      var anchor = coverAnchor[s.book.id];
+      if (!anchor) return;
+      (coversByDate[anchor] = coversByDate[anchor] || []).push(coverBtnHTML(s.book));
+    });
+
+    /* ---- 달력 (월요일 시작 MON~SUN) ---- */
+    var firstDow = (new Date(y, m, 1).getDay() + 6) % 7; /* 0=월 … 6=일 */
     var weeksCount = Math.ceil((firstDow + dim) / 7);
     var todayISO = UI.todayISO();
+    var narrow = window.innerWidth <= 560;
+    var tapeTop0 = narrow ? 30 : 38;
+    var laneStep = narrow ? 13 : 14;
+    var baseH = narrow ? 80 : 100;
+    var coverZone = narrow ? 43 : 64;
     var html = '';
 
     for (var w = 0; w < weeksCount; w++) {
@@ -163,22 +367,31 @@
         var inMonth = cellDate.getMonth() === m;
         var cellISO = isoOfDate(cellDate);
         if (!inMonth) {
-          cells += '<div class="cal-day is-blank" aria-hidden="true"></div>';
+          cells += '<div class="cal-day is-other" aria-hidden="true"><span class="cal-day-num">' + cellDate.getDate() + '</span></div>';
         } else {
-          var cls = 'cal-day' + (d === 0 ? ' is-sun' : '') + (d === 6 ? ' is-sat' : '') + (cellISO === todayISO ? ' is-today' : '');
-          cells += '<div class="' + cls + '" role="gridcell"><span class="cal-day-num">' + cellDate.getDate() + '</span></div>';
+          var cls = 'cal-day' + (d === 5 ? ' is-sat' : '') + (d === 6 ? ' is-sun' : '') + (cellISO === todayISO ? ' is-today' : '');
+          var cvs = coversByDate[cellISO];
+          cells += '<div class="' + cls + '" role="gridcell">' +
+            '<span class="cal-day-num">' + cellDate.getDate() + '</span>' +
+            (cvs ? '<div class="cal-covers">' + cvs.join('') + '</div>' : '') +
+          '</div>';
         }
       }
 
-      // 이 주에 걸치는 테이프 조각들
+      /* 이 주에 걸치는 테이프 조각들 */
       var segs = [];
       monthSegs.forEach(function (s) {
         var ss = maxISO(s.start, maxISO(weekStart, monthStart));
         var ee = minISO(s.end, minISO(weekEnd, monthEnd));
         if (ss > ee) return;
-        segs.push({ book: s.book, fullStart: s.start, fullEnd: s.end, sc: diffDays(weekStart, ss), ec: diffDays(weekStart, ee) });
+        segs.push({
+          book: s.book, start: s.start, end: s.end,
+          sc: diffDays(weekStart, ss), ec: diffDays(weekStart, ee),
+          contL: s.start < weekStart && weekStart >= monthStart,
+          contR: s.end > weekEnd && weekEnd <= monthEnd
+        });
       });
-      segs.sort(function (a, b) { return a.sc - b.sc || a.ec - b.ec; });
+      segs.sort(function (a, b) { return a.sc - b.sc || b.ec - a.ec; });
 
       var lanesEnd = [];
       segs.forEach(function (s) {
@@ -191,26 +404,60 @@
         s.lane = lane;
       });
       var laneCount = lanesEnd.length;
-      var weekH = Math.max(66, 40 + laneCount * 26);
+      var weekH = Math.max(baseH, tapeTop0 + laneCount * laneStep + coverZone + (laneCount ? 6 : 0));
 
       var tapes = segs.map(function (s) {
         var b = s.book;
         var c = C.norm(b.color);
-        var ink = C.inkFor(c);
+        var tc = pastel(c);
+        var lIn = s.contL ? 0 : 3, rIn = s.contR ? 0 : 3;
         var leftPct = (s.sc / 7) * 100;
         var widthPct = ((s.ec - s.sc + 1) / 7) * 100;
-        var top = 32 + s.lane * 26;
-        var aria = b.title + ', ' + UI.fmtDate(s.fullStart, 'md') + '부터 ' + UI.fmtDate(s.fullEnd, 'md') + '까지';
-        return '<button type="button" class="tape' + (s.ec === s.sc ? ' tape--short' : '') + '" data-book-id="' + esc(b.id) + '" ' +
-          'style="left:calc(' + leftPct + '% + 3px);width:calc(' + widthPct + '% - 6px);top:' + top + 'px;--c:' + c + ';--c-ink:' + ink + '" ' +
-          'aria-label="' + esc(aria) + '"><span class="tape-label">' + esc(b.title) + '</span></button>';
+        var top = tapeTop0 + s.lane * laneStep;
+        var aria = b.title + ', ' + UI.fmtDate(s.start, 'md') + '부터 ' + UI.fmtDate(s.end, 'md') + '까지 · 메모지 열기';
+        return '<button type="button" class="tape' + (s.contL ? ' tape--cl' : '') + (s.contR ? ' tape--cr' : '') + '" data-book-id="' + esc(b.id) + '" ' +
+          'style="left:calc(' + leftPct.toFixed(4) + '% + ' + lIn + 'px);width:calc(' + widthPct.toFixed(4) + '% - ' + (lIn + rIn) + 'px);top:' + top + 'px;--tc:' + tc + ';--bc:' + c + '" ' +
+          'aria-label="' + esc(aria) + '"></button>';
       }).join('');
 
       html += '<div class="cal-week" style="min-height:' + weekH + 'px">' + cells + tapes + '</div>';
     }
 
     els.weeks.innerHTML = html;
-    bindTapes();
+    bindTriggers();
+  }
+
+  /* ------------------------------------------------------------
+   * 이벤트
+   * ------------------------------------------------------------ */
+  function bindTriggers() {
+    els.weeks.querySelectorAll('.cal-cover, .tape').forEach(function (node) {
+      var id = node.dataset.bookId;
+      node.addEventListener('pointerenter', function (e) {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        scheduleShow(id, node);
+      });
+      node.addEventListener('pointerleave', function (e) {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        clearTimeout(memo.showTimer);
+        if (memo.bookId === id) scheduleHide();
+      });
+      node.addEventListener('click', function (e) {
+        e.stopPropagation();
+        clearTimeout(memo.showTimer); clearTimeout(memo.hideTimer);
+        if (memo.el && memo.bookId === id) { openEdit(id); return; }
+        showMemo(id, node, true);
+      });
+      node.addEventListener('focus', function () {
+        var kb = false;
+        try { kb = node.matches(':focus-visible'); } catch (err) {}
+        if (kb) showMemo(id, node, true);
+      });
+      node.addEventListener('blur', function () {
+        if (memo.insideDown) return;
+        if (memo.bookId === id && memo.pinned) hideMemo();
+      });
+    });
   }
 
   function shiftMonth(delta) {
@@ -222,7 +469,7 @@
 
   function init() {
     els.title = document.getElementById('calTitle');
-    els.en = document.getElementById('calEn');
+    els.sub = document.getElementById('calSub');
     els.summary = document.getElementById('calSummary');
     els.weeks = document.getElementById('calWeeks');
     els.legend = document.getElementById('calLegend');
@@ -236,9 +483,20 @@
       render();
     });
 
+    document.addEventListener('pointerdown', function (e) {
+      if (!memo.el) return;
+      if (memo.el.contains(e.target)) return;
+      if (e.target.closest && e.target.closest('.cal-cover, .tape')) return;
+      hideMemo();
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && memo.el) hideMemo();
+    });
+    window.addEventListener('scroll', function () { if (memo.el) hideMemo(); }, true);
+    window.addEventListener('resize', function () { if (memo.el) hideMemo(); });
+
     Store.init().then(function () { render(); });
     Store.subscribe(function () { render(); });
-    window.addEventListener('resize', function () { closePop(); });
   }
 
   document.addEventListener('DOMContentLoaded', init);
