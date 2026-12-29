@@ -242,10 +242,12 @@
   width: 80px; height: 118px;
   display: flex; align-items: flex-end; justify-content: center;
 }
-.hs-face .cover { width: 72px; height: 102px; font-size: 8.4px; }
+.hs-face .cover { width: 72px; height: 102px; --cw: 72px; --ch: 102px; font-size: 8.4px; }
+.hs-face .cover.has-img { width: auto; height: auto; }
 .hs-face .cover .cover-author { display: none; }
 .hs-face .cover .cover-title { -webkit-line-clamp: 4; line-clamp: 4; }
-.hs-face .hs-ribbon { right: 9px; top: 12px; height: 18px; color: var(--c-ink); }
+.hs-face-inner { position: relative; display: flex; align-items: flex-end; }
+.hs-face .hs-ribbon { right: 5px; top: -4px; height: 18px; color: var(--c-ink); }
 .hs-plank {
   height: 3px;
   background: var(--ink);

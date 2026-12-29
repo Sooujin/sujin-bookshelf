@@ -334,6 +334,8 @@
 .book-face .cover--face {
   width: var(--cover-w, 112px);
   height: 156px;
+  --cw: var(--cover-w, 112px);
+  --ch: 156px;
   font-size: 13.5px;
 }
 .book-face .cover--face .cover-title { -webkit-line-clamp: 5; line-clamp: 5; }
@@ -445,11 +447,11 @@ html.is-embed .idx-sub { display: none; }
   html.is-embed .shelf-case { padding: 20px 12px 16px; }
   html.is-embed .shelf-books { min-height: 158px; }
   html.is-embed .book-face { width: var(--face-w, 126px); height: 196px; }
-  html.is-embed .book-face .cover--face { width: var(--cover-w, 104px); height: 144px; font-size: 12.5px; }
+  html.is-embed .book-face .cover--face { width: var(--cover-w, 104px); height: 144px; --cw: var(--cover-w, 104px); --ch: 144px; font-size: 12.5px; }
 }
 @media (min-width: 561px) and (max-width: 700px) {
   html.is-embed .book-face { width: var(--face-w, 126px); height: 196px; }
-  html.is-embed .book-face .cover--face { width: var(--cover-w, 104px); height: 144px; font-size: 12.5px; }
+  html.is-embed .book-face .cover--face { width: var(--cover-w, 104px); height: 144px; --cw: var(--cover-w, 104px); --ch: 144px; font-size: 12.5px; }
 }
 @media (max-width: 560px) {
   .shelf-wrap { padding: 16px 16px 26px; }
@@ -462,6 +464,9 @@ html.is-embed .idx-sub { display: none; }
   .shelf-stage { gap: 44px; }
   .idx-meta { display: none; }
   .book-face { width: var(--face-w, 120px); height: 192px; }
-  .book-face .cover--face { width: var(--cover-w, 100px); height: 140px; font-size: 12.5px; }
+  .book-face .cover--face { width: var(--cover-w, 100px); height: 140px; --cw: var(--cover-w, 100px); --ch: 140px; font-size: 12.5px; }
   .face-ribbon { right: 6px; }
 }
+/* 사진 표지는 미디어쿼리(임베드·모바일)에서도 고정 상자 대신 사진 비율에 딱 맞춰요 */
+.book-face .cover--face.has-img,
+html.is-embed .book-face .cover--face.has-img { width: auto; height: auto; }

@@ -157,7 +157,7 @@
     var html = label + '<div class="hs-row">';
     if (fav) {
       var fc = UI.Color.norm(fav.color), fink = UI.Color.inkFor(fc);
-      html += '<span class="hs-face" style="--c-ink:' + fink + '"><span class="hs-ribbon" aria-hidden="true"></span>' + UI.coverHTML(fav, 'cover--sm') + '</span>';
+      html += '<span class="hs-face" style="--c-ink:' + fink + '"><span class="hs-face-inner"><span class="hs-ribbon" aria-hidden="true"></span>' + UI.coverHTML(fav, 'cover--sm') + '</span></span>';
     }
     spines.forEach(function (b) {
       var c = UI.Color.norm(b.color), ink = UI.Color.inkFor(c);
