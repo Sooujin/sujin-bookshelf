@@ -415,6 +415,8 @@
     }).catch(function (err) {
       syncPromise = null;
       setSync('error', { error: (err && err.message) || '연결 실패' });
+      /* 일시적인 네트워크·서버 오류면 4초 뒤 한 번 더 조용히 재시도 */
+      if (!manual) setTimeout(function () { if (sync.status !== 'ok' && pendingOps === 0) runSync(false); }, 4000);
       return null;
     });
     return syncPromise;
