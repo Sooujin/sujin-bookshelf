@@ -8,7 +8,7 @@
   var Store = window.BookshelfStore;
 
   function statusBadge(book) {
-    var st = window.BOOK_STATUS[book.status] || { label: book.status, color: '#8A6B52' };
+    var st = window.BOOK_STATUS[book.status] || { label: book.status, color: '#9A9A96' };
     return '<span class="status-badge" style="--sc:' + st.color + '">' + UI.escape(st.label) + '</span>';
   }
 
@@ -33,7 +33,7 @@
     var favOn = !!book.favorite;
     return '<div class="book-pop" data-book-id="' + UI.escapeAttr(book.id) + '">' +
       '<div class="book-pop-top">' +
-        '<div class="book-pop-cover">' + UI.coverHTML(book, 'cover--md') + (favOn ? '<span class="book-pop-fav" title="인생작">' + UI.icon('heartFill', 13) + '</span>' : '') + '</div>' +
+        '<div class="book-pop-cover">' + UI.coverHTML(book, 'cover--md') + (favOn ? '<span class="book-pop-fav" title="인생작">' + UI.icon('bookmarkFill', 11) + '</span>' : '') + '</div>' +
         '<div class="book-pop-info">' +
           '<div class="book-pop-title">' + UI.escape(book.title) + '</div>' +
           (book.author ? '<div class="book-pop-author">' + UI.escape(book.author) + '</div>' : '') +
@@ -44,8 +44,8 @@
       (dateLine(book) ? '<div class="book-pop-date">' + UI.icon('calendar', 13) + '<span>' + dateLine(book) + '</span></div>' : '') +
       (book.review ? '<p class="book-pop-review">' + UI.escape(book.review) + '</p>' : '<p class="book-pop-review is-muted">아직 한줄평이 없어요.</p>') +
       '<div class="book-pop-actions">' +
-        (book.status === 'finished' ? '<button type="button" class="btn btn-sm' + (favOn ? ' is-fav' : '') + '" data-pop-fav aria-pressed="' + favOn + '">' + UI.icon(favOn ? 'heartFill' : 'heart', 14) + '<span>' + (favOn ? '인생작' : '인생작으로 표시') + '</span></button>' : '') +
-        '<button type="button" class="btn btn-sm" data-pop-edit>' + UI.icon('edit', 14) + '<span>정보 수정</span></button>' +
+        (book.status === 'finished' ? '<button type="button" class="btn btn-sm' + (favOn ? ' is-fav' : '') + '" data-pop-fav aria-pressed="' + favOn + '">' + UI.icon(favOn ? 'bookmarkFill' : 'bookmark', 13) + '<span>' + (favOn ? '인생작' : '인생작으로 표시') + '</span></button>' : '') +
+        '<button type="button" class="btn btn-sm" data-pop-edit>' + UI.icon('edit', 13) + '<span>정보 수정</span></button>' +
       '</div>' +
     '</div>';
   };
@@ -65,7 +65,7 @@
             e.stopPropagation();
             var res = Store.toggleFavorite(bookId);
             if (!res.ok) {
-              if (res.reason === 'limit') UI.toast('인생작은 연도별 2권까지예요. 먼저 다른 책의 하트를 해제해 주세요.');
+              if (res.reason === 'limit') UI.toast('인생작은 연도별 2권까지예요. 먼저 다른 책의 인생작 표시를 해제해 주세요.');
               else if (res.reason === 'not-finished') UI.toast('완독한 책만 인생작으로 고를 수 있어요.');
             } else {
               UI.toast(res.favorite ? '인생작으로 표시했어요.' : '인생작 표시를 해제했어요.');

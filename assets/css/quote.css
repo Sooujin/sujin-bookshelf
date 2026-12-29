@@ -1,11 +1,11 @@
 /* ============================================================
- * quote.css — 단독 인용 위젯 (심플 ↔ 포스트잇)
+ * quote.css — 단독 인용 위젯 (매거진 인용 카드 ↔ 미니멀 메모 카드)
  * ============================================================ */
 
 .quote-wrap {
-  max-width: 780px;
+  max-width: 880px;
   margin: 0 auto;
-  padding: 4px 24px 28px;
+  padding: 24px 28px 36px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -13,16 +13,20 @@
 }
 .quote-bar {
   width: 100%;
-  max-width: 580px;
+  max-width: 620px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  margin-bottom: 24px;
 }
-.quote-bar-left { display: flex; align-items: center; gap: 8px; }
-.quote-bar-label { font-size: 11.5px; font-weight: 700; color: var(--ink-3); letter-spacing: 0.02em; }
+.quote-bar-left { display: flex; align-items: center; gap: 10px; }
+.quote-bar-label {
+  font-family: var(--font-ui);
+  font-size: 9.5px; font-weight: 600; color: var(--ink-3);
+  letter-spacing: 0.18em; text-transform: uppercase;
+}
 
 .quote-stage {
   position: relative;
@@ -32,9 +36,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 8px 0 12px;
+  gap: 18px;
+  padding: 10px 0 14px;
 }
+.quote-card-slot { width: 100%; display: flex; justify-content: center; }
+.quote-card-slot .qcard { width: 100%; }
 
 /* ---------- 카드 공통 ---------- */
 .qcard {
@@ -43,191 +49,153 @@
   flex-direction: column;
   align-items: flex-start;
   width: 100%;
-  max-width: 560px;
-  min-height: 270px;
-  padding: 34px 36px 24px;
+  max-width: 620px;
+  min-height: 330px;
+  padding: 52px 56px 30px;
   border: 1px solid var(--line);
-  border-radius: 28px;
+  border-radius: 0;
   background: var(--card);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
   font: inherit;
-  box-shadow: 0 10px 30px rgba(140, 100, 60, 0.12), 0 2px 6px rgba(140, 100, 60, 0.06);
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 0.22s ease, opacity 0.18s ease;
+  transition: border-color 0.22s ease, opacity 0.18s ease, transform 0.22s ease;
   -webkit-tap-highlight-color: transparent;
   overflow: hidden;
 }
-.qcard:hover { transform: translateY(-4px); box-shadow: 0 18px 38px rgba(140, 100, 60, 0.18), 0 4px 10px rgba(140, 100, 60, 0.08); }
-.qcard:active { transform: translateY(-1px); }
-.qcard.is-swapping { opacity: 0; transform: translateY(8px) scale(0.98); }
+.qcard:hover { border-color: var(--ink); }
+.qcard:active { transform: translateY(1px); }
+.qcard.is-swapping { opacity: 0; transform: translateY(6px); }
+
+.qcard-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 22px;
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.qcard-swatch { width: 10px; height: 10px; background: var(--qc); display: inline-block; flex: none; }
 
 .qcard-mark {
   display: block;
   margin-bottom: 2px;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 62px;
-  line-height: 0.66;
-  color: var(--qc, var(--accent));
-  opacity: 0.9;
+  font-size: 64px;
+  line-height: 0.62;
+  color: var(--qc-deep, var(--qc));
   user-select: none;
 }
 .qcard-text {
   display: block;
   flex: 1;
   font-family: var(--font-quote);
-  font-size: clamp(19px, 2.5vw, 24px);
+  font-size: clamp(20px, 2.5vw, 25px);
   font-weight: 700;
   line-height: 1.72;
   letter-spacing: -0.015em;
   word-break: keep-all;
   overflow-wrap: anywhere;
   color: var(--ink);
-  padding: 10px 0 6px;
+  padding: 12px 0 10px;
 }
 .qcard-foot {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   flex-wrap: wrap;
   width: 100%;
-  margin-top: 18px;
-  padding-top: 13px;
-  border-top: 1px dashed var(--line-2);
-  font-size: 12.5px;
-  font-weight: 600;
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
-.qdot { width: 9px; height: 9px; border-radius: 50%; background: var(--qc, var(--accent)); flex: none; }
-.qbook { font-weight: 700; color: var(--ink); }
+.qdot { width: 7px; height: 7px; border-radius: 0; background: var(--qc, var(--ink)); flex: none; }
+.qbook { font-weight: 600; color: var(--ink); }
 .qsep { color: var(--ink-3); }
 .qauthor { color: var(--ink-2); }
-.qpage { margin-left: auto; font-size: 11.5px; color: var(--ink-3); font-weight: 600; }
+.qpage { margin-left: auto; font-size: 10.5px; color: var(--ink-3); font-weight: 400; letter-spacing: 0.04em; }
 
-/* ---------- 심플 디자인 ---------- */
-.qcard--simple {
-  background:
-    radial-gradient(240px 160px at 100% 0%, color-mix(in srgb, var(--qc, var(--accent)) 16%, transparent), transparent 70%),
-    var(--card);
-}
-.qcard--simple::after {
+/* ---------- 매거진 인용 카드 ---------- */
+.qcard--simple { padding-top: 56px; }
+.qcard--simple::before {
   content: "";
-  position: absolute; right: 26px; top: 26px;
-  width: 34px; height: 34px;
-  border-radius: 50%;
-  border: 1.5px dashed color-mix(in srgb, var(--qc, var(--accent)) 45%, transparent);
-  opacity: 0.8;
-  pointer-events: none;
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%; height: 3px;
+  background: var(--qc, var(--ink));
 }
+.qcard--simple .qcard-kicker { padding-right: 2px; }
 
-/* ---------- 포스트잇 디자인 ---------- */
+/* ---------- 미니멀 메모 카드 ---------- */
 .qcard--sticky {
-  max-width: 430px;
-  min-height: 350px;
-  margin: 12px auto 4px;
-  padding: 46px 30px 26px;
-  border: 0;
-  border-radius: 5px 5px 8px 5px;
-  background: var(--note, #FBEAB8);
-  color: #3A2E26;
-  transform: rotate(-1.6deg);
-  box-shadow: 0 18px 30px rgba(140, 95, 55, 0.22), 0 4px 8px rgba(140, 95, 55, 0.12);
-  overflow: visible;
+  max-width: 460px;
+  min-height: 360px;
+  padding: 34px 34px 24px;
+  background: var(--paper-2);
+  border: 1px solid var(--line-2);
 }
-.qcard--sticky:hover { transform: rotate(-1.2deg) translateY(-4px); box-shadow: 0 24px 38px rgba(140, 95, 55, 0.26), 0 6px 10px rgba(140, 95, 55, 0.12); }
-.qcard--sticky.is-swapping { transform: rotate(-1.6deg) translateY(8px) scale(0.98); }
-.qcard--sticky .qcard-mark { color: var(--qc-deep, #b8764c); opacity: 0.6; }
-.qcard--sticky .qcard-text { color: #3A2E26; }
-.qcard--sticky .qcard-foot {
-  border-top-color: rgba(90, 65, 40, 0.16);
-  color: rgba(58, 46, 38, 0.78);
-}
-.qcard--sticky .qbook { color: #3A2E26; }
-.qcard--sticky .qauthor { color: rgba(58, 46, 38, 0.72); }
-.qcard--sticky .qpage { color: rgba(58, 46, 38, 0.55); }
-.qcard--sticky .qsep { color: rgba(58, 46, 38, 0.45); }
-.qcard--sticky .qdot { background: var(--qc-deep, #b8764c); }
-
-/* 마스킹테이프 */
-.sticky-tape {
-  position: absolute;
-  top: -13px; left: 50%;
-  width: 126px; height: 27px;
-  transform: translateX(-50%) rotate(-2.2deg);
-  background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.35) 0 7px, rgba(255, 244, 214, 0.2) 7px 15px),
-    rgba(255, 247, 226, 0.86);
-  clip-path: polygon(0 10%, 3% 0, 97% 4%, 100% 14%, 98% 52%, 100% 90%, 96% 100%, 4% 96%, 0 86%, 2% 50%);
-  box-shadow: 0 2px 4px rgba(110, 75, 40, 0.14);
-  border-top: 1px solid rgba(255, 255, 255, 0.7);
-  border-bottom: 1px solid rgba(210, 180, 130, 0.35);
-  pointer-events: none;
-}
-/* 접힌 모서리 */
-.sticky-fold {
-  position: absolute;
-  right: 0; bottom: 0;
-  width: 40px; height: 40px;
-  background: linear-gradient(135deg, transparent 46%, rgba(90, 65, 40, 0.10) 50%, rgba(255, 255, 255, 0.72) 100%);
-  border-radius: 0 0 8px 0;
-  pointer-events: none;
-}
-/* 포스트잇 위 작은 핀 하트 */
-.sticky-pin {
-  position: absolute;
-  top: -8px; right: 22px;
-  width: 26px; height: 26px;
-  display: grid; place-items: center;
-  border-radius: 50%;
-  background: var(--heart);
-  color: #fff;
-  box-shadow: 0 3px 6px rgba(160, 60, 70, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transform: rotate(8deg);
-  pointer-events: none;
-}
+.qcard--sticky .qcard-kicker { justify-content: flex-start; margin-bottom: 26px; }
+.qcard--sticky .qcard-kicker .qcard-no { margin-left: auto; }
+.qcard--sticky .qcard-mark { display: none; }
+.qcard--sticky .qcard-text { font-size: clamp(18px, 2.2vw, 21px); line-height: 1.8; padding: 0 0 12px; }
+.qcard--sticky .qcard-foot { border-top-color: var(--line-2); }
 
 /* ---------- 힌트 ---------- */
 .quote-hint {
-  display: flex; align-items: center; gap: 7px;
-  font-size: 12px; color: var(--ink-3); font-weight: 500;
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-ui);
+  font-size: 10.5px; color: var(--ink-3); font-weight: 400;
+  letter-spacing: 0.02em;
   margin: 2px 0 0;
   text-align: center;
 }
-.quote-hint b { color: var(--ink-2); font-weight: 700; }
+.quote-hint b { color: var(--ink-2); font-weight: 600; }
 .quote-hint .dot { opacity: 0.6; }
 
 /* ---------- 빈 상태 ---------- */
 .quote-empty {
-  width: 100%; max-width: 560px;
+  width: 100%; max-width: 620px;
   display: flex; flex-direction: column; align-items: center; gap: 10px;
-  padding: 46px 26px;
+  padding: 56px 26px;
   text-align: center;
-  border: 1.5px dashed var(--line-2);
-  border-radius: 28px;
-  background: color-mix(in srgb, var(--paper-2) 55%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--paper);
 }
 .quote-empty-ic {
-  width: 52px; height: 52px; border-radius: 50%;
+  width: 46px; height: 46px;
   display: grid; place-items: center;
-  background: var(--accent-soft); color: var(--accent-ink);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  margin-bottom: 4px;
 }
-.quote-empty-title { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
-.quote-empty-desc { font-size: 12.5px; color: var(--ink-3); line-height: 1.6; max-width: 300px; }
+.quote-empty-title { font-family: var(--font-display); font-size: 18px; font-weight: 600; }
+.quote-empty-desc { font-size: 12.5px; color: var(--ink-3); line-height: 1.7; max-width: 320px; }
 
 /* ---------- iframe(/embed) ---------- */
-html.is-embed .quote-wrap { min-height: calc(100dvh - 46px); padding: 4px 14px 18px; }
-html.is-embed .quote-bar { margin-bottom: 12px; }
+html.is-embed .quote-wrap { min-height: calc(100dvh - 46px); padding: 12px 16px 18px; }
+html.is-embed .quote-bar { margin-bottom: 14px; }
 html.is-embed .quote-stage { padding: 4px 0 8px; }
 
 /* ---------- 좁은 화면 ---------- */
 @media (max-width: 560px) {
-  .quote-wrap { padding: 4px 14px 22px; }
+  .quote-wrap { padding: 16px 16px 24px; }
   .quote-bar { max-width: 100%; }
-  .qcard { padding: 26px 22px 20px; border-radius: 24px; min-height: 240px; }
-  .qcard-mark { font-size: 52px; }
-  .qcard--sticky { padding: 42px 22px 22px; min-height: 310px; }
-  html.is-embed .quote-wrap { padding: 4px 10px 14px; }
+  .qcard { padding: 42px 24px 22px; min-height: 280px; }
+  .qcard--simple { padding-top: 46px; }
+  .qcard-mark { font-size: 54px; }
+  .qcard--sticky { padding: 28px 22px 20px; min-height: 300px; }
+  html.is-embed .quote-wrap { padding: 8px 12px 14px; }
+  html.is-embed .qcard { padding: 36px 20px 20px; }
 }
-
-.quote-card-slot { width: 100%; display: flex; justify-content: center; }
-.quote-card-slot .qcard { width: 100%; }

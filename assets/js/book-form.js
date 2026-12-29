@@ -10,10 +10,8 @@
   var UI = window.BookshelfUI;
 
   var PALETTE = [
-    { hex: '#A9BE8E', name: '세이지' }, { hex: '#8FB8C9', name: '스카이' }, { hex: '#B9A6D6', name: '라일락' },
-    { hex: '#F2B77C', name: '아프리콧' }, { hex: '#E9A6B4', name: '로즈핑크' }, { hex: '#F09C8A', name: '코랄' },
-    { hex: '#8FCDB8', name: '민트' }, { hex: '#E8C56B', name: '버터골드' }, { hex: '#93A9D6', name: '페리윙클' },
-    { hex: '#D9A98A', name: '카라멜' }, { hex: '#C7B299', name: '오트밀' }, { hex: '#D69AA8', name: '모브핑크' }
+    { hex: '#1E242B', name: '차콜네이비' }, { hex: '#2D4036', name: '딥그린' }, { hex: '#5E2C30', name: '버건디' }, { hex: '#3A3835', name: '잉크그레이' },
+    { hex: '#8A7355', name: '토프' }, { hex: '#B48A3E', name: '앤틱머스타드' }, { hex: '#C9BFA9', name: '린넨베이지' }, { hex: '#EAE7DF', name: '오프화이트' }
   ];
   var GENRES = ['문학', '소설', '시', '에세이', '인문', '비문학', '과학', '역사', '자기계발', 'SF', '판타지', '추리', '그림책', '만화'];
 
@@ -91,7 +89,7 @@
             '<div class="field span-2"><label id="bfStarLabel">별점</label>' +
               '<div class="star-field">' +
                 '<div class="star-input" id="bfStar" role="slider" tabindex="0" aria-labelledby="bfStarLabel" aria-valuemin="0" aria-valuemax="5" aria-valuenow="' + (Number(draft.rating) || 0) + '">' +
-                  '<span class="star-input-visual" aria-hidden="true"><span class="stars-base">★★★★★</span><span class="stars-fill" id="bfStarFill">★★★★★</span></span>' +
+                  '<span class="star-input-visual" aria-hidden="true"><span class="stars-base">' + UI.starRowSVG() + '</span><span class="stars-fill" id="bfStarFill">' + UI.starRowSVG() + '</span></span>' +
                   '<span class="star-input-hit" id="bfStarHit" aria-hidden="true"></span>' +
                 '</div>' +
                 '<span class="star-value" id="bfStarValue"></span>' +
@@ -111,8 +109,8 @@
             '<div class="field span-2"><label for="bfCover">표지 이미지 주소 <span class="opt">(선택)</span></label>' +
               '<input class="input" id="bfCover" name="coverUrl" type="url" placeholder="https://… 이미지 주소를 넣으면 표지로 보여요" value="' + UI.escapeAttr(draft.coverUrl) + '"></div>' +
             '<div class="field span-2"><label class="check-line" id="bfFavWrap"><input type="checkbox" id="bfFav"' + (draft.favorite ? ' checked' : '') + (draft.status === 'finished' ? '' : ' disabled') + '>' +
-              '<span class="check-box" aria-hidden="true">' + UI.icon('check', 13) + '</span>' +
-              '<span class="check-txt"><span class="check-heart">' + UI.icon('heart', 15) + '</span> 인생작으로 표시</span>' +
+              '<span class="check-box" aria-hidden="true">' + UI.icon('check', 12) + '</span>' +
+              '<span class="check-txt"><span class="check-mark">' + UI.icon('bookmark', 14) + '</span> 인생작으로 표시</span>' +
               '<span class="check-hint" id="bfFavHint"></span></label>' +
               '<div class="field-error" id="bfFavErr" hidden></div></div>' +
           '</div>' +
@@ -145,7 +143,7 @@
         cancel.type = 'button'; cancel.className = 'btn'; cancel.textContent = '취소';
         var save = document.createElement('button');
         save.type = 'button'; save.className = 'btn btn-primary';
-        save.innerHTML = UI.icon('check', 16) + '<span>' + (existing ? '수정 저장' : '책장에 추가') + '</span>';
+        save.innerHTML = UI.icon('check', 14) + '<span>' + (existing ? '수정 저장' : '책장에 추가') + '</span>';
         wrap.appendChild(cancel); wrap.appendChild(save);
         cancel.addEventListener('click', function () { done(null, handle); });
         save.addEventListener('click', function () { submit(handle); });
@@ -286,7 +284,7 @@
           favorite: favorite
         };
         if (favorite && Store.isFavoriteLimitReached(payload, existing ? existing.id : null)) {
-          var fe = q('#bfFavErr'); fe.textContent = '인생작은 연도별 2권까지예요. 먼저 다른 책의 하트를 해제해 주세요.'; fe.hidden = false;
+          var fe = q('#bfFavErr'); fe.textContent = '인생작은 연도별 2권까지예요. 먼저 다른 책의 인생작 표시를 해제해 주세요.'; fe.hidden = false;
           favInput.focus();
           return;
         }

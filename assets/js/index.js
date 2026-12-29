@@ -9,40 +9,31 @@
 
   var WIDGETS = [
     {
-      key: 'panel', file: 'panel.html', icon: 'panel', title: '메인 패널',
-      desc: '예정 · 읽는 중 · 완독 책을 칸반 보드로 한눈에. 카드를 끌어 상태를 옮기고, 제목만 입력해 빠르게 책을 담아요.',
-      points: ['드래그앤드롭으로 읽기 상태 변경', '제목만 넣고 빠른 책 추가', '오늘의 랜덤 문장 + 구절 한 줄 저장']
+      key: 'panel', file: 'panel.html', icon: 'panel', en: 'Board', title: '메인 패널',
+      desc: '예정 · 읽는 중 · 완독, 세 칸의 보드로 한눈에. 카드를 옮겨 읽기 상태를 바꾸고, 제목만 입력해 빠르게 책을 담습니다.',
+      points: ['드래그앤드롭으로 읽기 상태 변경', '제목만 넣고 빠른 책 추가', '오늘의 문장 + 구절 한 줄 저장']
     },
     {
-      key: 'shelf', file: 'shelf.html', icon: 'shelf', title: '연간 · 전체 책장',
-      desc: '밝은 오크 선반 위에 파스텔 책등이 차곡차곡. 인생작 2권은 북스탠드 위에 표지로 서요.',
+      key: 'shelf', file: 'shelf.html', icon: 'shelf', en: 'Shelf', title: '연간 · 전체 책장',
+      desc: '퓨어 화이트 책장 위 깊은 단행본 색의 책등. 인생작 2권은 표지로 세우고, 옆에 그 해의 목록이 함께 놓입니다.',
       points: ['연도별 책장 · 인생작 표지 토글', '책등을 누르면 한줄평 팝오버', '4:5 SNS 책장 이미지 저장']
     },
     {
-      key: 'quote', file: 'quote.html', icon: 'quote', title: '단독 인용',
-      desc: '마음에 남은 한 문장을 카드로. 심플과 포스트잇 디자인을 버튼 하나로 바꿔요.',
-      points: ['책 색에 맞춰 변하는 포스트잇', '카드를 누르면 랜덤 문장', '어느 노션 페이지에나 쏙']
+      key: 'quote', file: 'quote.html', icon: 'quote', en: 'Quote', title: '단독 인용',
+      desc: '마음에 남은 한 문장을 문학 잡지의 인용 카드로, 또는 미니멀 메모 카드로. 버튼 하나로 바로 바꿉니다.',
+      points: ['매거진 ↔ 메모 디자인 즉시 전환', '카드를 누르면 랜덤 문장', '어느 노션 페이지에나 어울리는 여백']
     },
     {
-      key: 'calendar', file: 'calendar.html', icon: 'calendar', title: '독서 캘린더',
-      desc: '책을 읽은 기간을 책 색깔 마스킹테이프처럼 달력 위에 붙여요.',
-      points: ['시작일 ~ 완독일 테이프 표시', '테이프에 마우스를 올리면 책 카드', '월 이동 · 오늘로 돌아오기']
+      key: 'calendar', file: 'calendar.html', icon: 'calendar', en: 'Calendar', title: '독서 캘린더',
+      desc: '책을 읽은 기간을 단행본 색의 슬림 바처럼 달력 위에 올립니다.',
+      points: ['시작일 ~ 완독일 바 표시', '바에 마우스를 올리면 책 카드', '월 이동 · 오늘로 돌아오기']
     },
     {
-      key: 'award', file: 'award.html', icon: 'award', title: '연간 독서 어워드',
-      desc: '문학 · 비문학 · 구절 · 작가, 4부문 수상작을 골라 4:5 북스타그램 카드로 남겨요.',
+      key: 'award', file: 'award.html', icon: 'award', en: 'Awards', title: '연간 독서 어워드',
+      desc: '문학 · 비문학 · 구절 · 작가, 네 부문 수상작을 골라 4:5 북스타그램 카드로 남깁니다.',
       points: ['부문별 카드 색 자동 매칭', '카드를 눌러 수상작 바꾸기', '4:5 어워드 카드 PNG 저장']
     }
   ];
-
-  var HS_PLANT_SVG =
-    '<svg viewBox="0 0 64 64" width="48" height="48" aria-hidden="true">' +
-      '<path d="M32 40 C32 25 24 16 15 13 C18 26 24 36 32 40Z" fill="#9CC9A8"/>' +
-      '<path d="M32 40 C32 22 41 12 51 10 C48 24 42 34 32 40Z" fill="#86B895"/>' +
-      '<path d="M32 40 C32 30 32 18 32 7 C38 19 37 31 32 40Z" fill="#B4D8BB"/>' +
-      '<path d="M19 42 H45 L41 58 C40.6 60.2 39 61 37.2 61 H26.8 C25 61 23.4 60.2 23 58 Z" fill="#EDA98B"/>' +
-      '<rect x="17" y="39" width="30" height="6" rx="3" fill="#F4BBA0"/>' +
-    '</svg>';
 
   var state = { tab: 'panel', size: 'desktop' };
   var els = {};
@@ -64,16 +55,17 @@
   function renderPreviewInfo() {
     var w = widgetOf(state.tab);
     els.info.innerHTML =
+      '<span class="pv-en">' + w.en + '</span>' +
       '<h3>' + w.title + '</h3>' +
       '<p>' + w.desc + '</p>' +
       '<ul class="preview-points">' + w.points.map(function (p) {
         return '<li><span class="pt-ic">' + UI.icon('check', 11) + '</span><span>' + p + '</span></li>';
       }).join('') + '</ul>' +
       '<div class="preview-btns">' +
-        '<a class="btn btn-sm btn-primary" href="' + w.file + '" target="_blank" rel="noopener">' + UI.icon('external', 14) + '<span>새 창에서 열기</span></a>' +
-        '<button type="button" class="btn btn-sm" id="copyEmbedBtn">' + UI.icon('copy', 14) + '<span>임베드 링크 복사</span></button>' +
+        '<a class="btn btn-sm btn-primary" href="' + w.file + '" target="_blank" rel="noopener">' + UI.icon('external', 13) + '<span>새 창에서 열기</span></a>' +
+        '<button type="button" class="btn btn-sm" id="copyEmbedBtn">' + UI.icon('copy', 13) + '<span>임베드 링크 복사</span></button>' +
       '</div>' +
-      '<p class="preview-tip">노션 페이지에서 <code>/embed</code> 를 입력하고 복사한 링크를 붙여 넣으면 돼요.</p>';
+      '<p class="preview-tip">노션 페이지에서 <code>/embed</code> 를 입력하고 복사한 링크를 붙여 넣으면 됩니다.</p>';
     var copyBtn = document.getElementById('copyEmbedBtn');
     if (copyBtn) copyBtn.addEventListener('click', copyEmbedLink);
   }
@@ -154,24 +146,30 @@
     var books = Store.getBooks();
     var finished = books.filter(function (b) { return b.status === 'finished'; })
       .sort(function (a, b) { return String(a.finishDate || '').localeCompare(String(b.finishDate || '')); });
+    var label = '<div class="hs-label"><b>Recent shelf</b><span>최근 완독</span></div>';
     if (!finished.length) {
-      els.heroShelf.innerHTML = '<div class="hs-empty">첫 책을 기다리는 중이에요</div><div class="hs-plank"></div>';
+      els.heroShelf.innerHTML = label + '<div class="hs-empty">첫 책을 기다리는 중이에요</div><div class="hs-plank"></div>';
       return;
     }
-    var fav = finished.filter(function (b) { return b.favorite; })[0] || null;
+    var fav = finished.filter(function (b) { return b.favorite; }).slice(-1)[0] || null;
     var rest = finished.filter(function (b) { return !fav || b.id !== fav.id; });
     var spines = rest.slice(-4);
-    var html = '<div class="hs-row">';
+    var html = label + '<div class="hs-row">';
     if (fav) {
-      html += '<span class="hs-face">' + UI.coverHTML(fav, 'cover--xs') + '<span class="hs-heart">' + UI.icon('heartFill', 9) + '</span></span>';
+      var fc = UI.Color.norm(fav.color), fink = UI.Color.inkFor(fc);
+      html += '<span class="hs-face" style="--c-ink:' + fink + '"><span class="hs-ribbon" aria-hidden="true"></span>' + UI.coverHTML(fav, 'cover--sm') + '</span>';
     }
     spines.forEach(function (b) {
       var c = UI.Color.norm(b.color), ink = UI.Color.inkFor(c);
-      var h = Math.round(70 + Math.min(24, (b.pages || 220) / 15));
-      var w = Math.round(20 + Math.min(6, (b.pages || 220) / 70));
-      html += '<span class="hs-spine" style="--c:' + c + ';--c-ink:' + ink + ';--h:' + h + 'px;--w:' + w + 'px"><span class="hs-title">' + esc(b.title) + '</span></span>';
+      var h = Math.round(96 + Math.min(28, (b.pages || 220) / 12));
+      var w = Math.round(29 + Math.min(7, (b.pages || 220) / 60));
+      var padTop = b.favorite ? 20 : 11;
+      var lay = UI.spineLayout(b.title, w, h, { padTop: padTop, padBottom: 9, max: 9.5, min: 6 });
+      html += '<span class="hs-spine" style="--c:' + c + ';--c-ink:' + ink + ';--w:' + w + 'px;--h:' + h + 'px">' +
+        (b.favorite ? '<span class="hs-ribbon" aria-hidden="true"></span>' : '') +
+        UI.spineTitleHTML(lay, 'hs') + '</span>';
     });
-    html += '<span class="hs-plant">' + HS_PLANT_SVG + '</span></div><div class="hs-plank"></div>';
+    html += '</div><div class="hs-plank"></div>';
     els.heroShelf.innerHTML = html;
   }
 
@@ -201,22 +199,22 @@
       '<div class="br-sub">' + sub.join(' · ') + (rating ? ' ' + rating : '') + '</div></div>' +
       '<span class="status-badge" style="--sc:' + st.color + '">' + st.label + '</span>' +
       '<div class="row-btns">' +
-        (b.status === 'finished' ? '<button type="button" class="row-btn' + (b.favorite ? ' is-fav' : '') + '" data-act="fav" aria-label="인생작으로 표시" aria-pressed="' + (!!b.favorite) + '" title="인생작">' + UI.icon(b.favorite ? 'heartFill' : 'heart', 15) + '</button>' : '') +
-        '<button type="button" class="row-btn" data-act="edit" aria-label="정보 수정" title="수정">' + UI.icon('edit', 15) + '</button>' +
-        '<button type="button" class="row-btn is-danger" data-act="del" aria-label="삭제" title="삭제">' + UI.icon('trash', 15) + '</button>' +
+        (b.status === 'finished' ? '<button type="button" class="row-btn' + (b.favorite ? ' is-fav' : '') + '" data-act="fav" aria-label="인생작으로 표시" aria-pressed="' + (!!b.favorite) + '" title="인생작">' + UI.icon(b.favorite ? 'bookmarkFill' : 'bookmark', 14) + '</button>' : '') +
+        '<button type="button" class="row-btn" data-act="edit" aria-label="정보 수정" title="수정">' + UI.icon('edit', 14) + '</button>' +
+        '<button type="button" class="row-btn is-danger" data-act="del" aria-label="삭제" title="삭제">' + UI.icon('trash', 14) + '</button>' +
       '</div>' +
     '</div>';
   }
 
   function quoteRowHTML(q) {
-    var b = Store.getBook(q.bookId) || { title: '알 수 없는 책', author: '', color: '#E8835F' };
+    var b = Store.getBook(q.bookId) || { title: '알 수 없는 책', author: '', color: '#3A3835' };
     var c = UI.Color.norm(b.color);
     return '<div class="quote-row" data-quote-id="' + esc(q.id) + '">' +
       '<div class="qr-main"><div class="qr-text">' + esc(q.text) + '</div>' +
       '<div class="qr-sub"><span class="qr-dot" style="--qc:' + c + '" aria-hidden="true"></span><span>' + esc(b.title) + (b.author ? ' · ' + esc(b.author) : '') + (q.page ? ' · p.' + q.page : '') + '</span></div></div>' +
       '<div class="row-btns">' +
-        '<button type="button" class="row-btn" data-act="edit" aria-label="구절 수정" title="수정">' + UI.icon('edit', 15) + '</button>' +
-        '<button type="button" class="row-btn is-danger" data-act="del" aria-label="구절 삭제" title="삭제">' + UI.icon('trash', 15) + '</button>' +
+        '<button type="button" class="row-btn" data-act="edit" aria-label="구절 수정" title="수정">' + UI.icon('edit', 14) + '</button>' +
+        '<button type="button" class="row-btn is-danger" data-act="del" aria-label="구절 삭제" title="삭제">' + UI.icon('trash', 14) + '</button>' +
       '</div>' +
     '</div>';
   }
@@ -228,10 +226,10 @@
     els.quoteCount.textContent = quotes.length + '개';
     els.bookList.innerHTML = books.length
       ? books.map(bookRowHTML).join('')
-      : '<div class="data-empty">아직 책이 없어요. ‘＋ 책 추가’로 첫 책을 담아 보세요.</div>';
+      : '<div class="data-empty">아직 책이 없어요. ‘책 추가’로 첫 책을 담아 보세요.</div>';
     els.quoteList.innerHTML = quotes.length
       ? quotes.map(quoteRowHTML).join('')
-      : '<div class="data-empty">아직 저장한 구절이 없어요. ‘＋ 구절 추가’로 마음에 남은 문장을 적어 보세요.</div>';
+      : '<div class="data-empty">아직 저장한 구절이 없어요. ‘구절 추가’로 마음에 남은 문장을 적어 보세요.</div>';
   }
 
   function bindBookList() {
@@ -245,7 +243,7 @@
         e.stopPropagation();
         var res = Store.toggleFavorite(id);
         if (!res.ok) {
-          if (res.reason === 'limit') UI.toast('인생작은 연도별 2권까지예요. 먼저 다른 책의 하트를 해제해 주세요.');
+          if (res.reason === 'limit') UI.toast('인생작은 연도별 2권까지예요. 먼저 다른 책의 인생작 표시를 해제해 주세요.');
         } else UI.toast(res.favorite ? '인생작으로 표시했어요.' : '인생작 표시를 해제했어요.');
         return;
       }

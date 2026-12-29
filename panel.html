@@ -3,28 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fffbf5">
+<meta name="theme-color" content="#FFFFFF">
 <title>메인 패널 · 수진님의 인생책장</title>
 <script>
 (function(){try{var d=document.documentElement;var f=localStorage.getItem('sujin-bookshelf:font');d.dataset.font=f==='gothic'?'gothic':'serif';var m=localStorage.getItem('sujin-bookshelf:mode')||'auto';var t=m;if(m==='auto'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}d.dataset.theme=t;if(/[?&]embed=1/.test(location.search)||window.self!==window.top){d.classList.add('is-embed');}}catch(e){document.documentElement.dataset.font='serif';document.documentElement.dataset.theme='light';}})();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Hahmlet:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Hahmlet:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/common.css">
 <link rel="stylesheet" href="assets/css/panel.css">
 </head>
 <body class="page-panel">
   <header class="topbar">
     <a class="brand" href="index.html" aria-label="수진님의 인생책장 홈">
-      <span class="brand-mark" data-icon="book" data-icon-size="18"></span>
+      <span class="brand-mark" data-icon="book" data-icon-size="14"></span>
       <span class="brand-name">수진님의 인생책장</span>
     </a>
     <span class="topbar-sep" aria-hidden="true"></span>
-    <span class="topbar-page">메인 패널</span>
+    <span class="topbar-page">Board — 메인 패널</span>
     <div class="topbar-spacer"></div>
     <div class="topbar-actions">
-      <button type="button" class="icon-btn" data-settings-trigger aria-label="글꼴·화면 모드 설정" title="설정"><span data-icon="gear" data-icon-size="18"></span></button>
+      <button type="button" class="icon-btn" data-settings-trigger aria-label="글꼴·화면 모드 설정" title="설정"><span data-icon="gear" data-icon-size="16"></span></button>
     </div>
   </header>
 
@@ -32,7 +32,7 @@
     <section class="panel-board" aria-label="독서 상태 보드">
       <div class="quick-add">
         <span class="quick-add-ic" data-icon="plus" data-icon-size="15"></span>
-        <input type="text" class="quick-input" id="quickTitle" maxlength="80" placeholder="책 제목을 입력하고 Enter — 예정 칸에 추가돼요" aria-label="빠르게 책 추가할 제목" autocomplete="off">
+        <input type="text" class="quick-input" id="quickTitle" maxlength="80" placeholder="책 제목을 입력하고 Enter — 예정 칸에 추가됩니다" aria-label="빠르게 책 추가할 제목" autocomplete="off">
         <button type="button" class="btn btn-sm btn-soft" id="quickDetailBtn">상세 추가</button>
         <button type="button" class="btn btn-sm btn-primary" id="quickAddBtn">추가</button>
       </div>
@@ -43,7 +43,7 @@
       <div class="side-card today-quote" id="todayQuote"></div>
 
       <form class="side-card quick-quote" id="quickQuoteForm">
-        <div class="side-label"><span data-icon="pen" data-icon-size="14"></span><span>구절 한 줄 저장</span></div>
+        <div class="side-label"><span data-icon="pen" data-icon-size="12"></span><span>구절 한 줄 저장</span></div>
         <textarea class="textarea" id="quickQuoteText" rows="2" maxlength="500" placeholder="마음에 닿은 문장을 그대로 적어 두세요" aria-label="기억할 문장"></textarea>
         <div class="row">
           <select class="select" id="quickQuoteBook" aria-label="책 고르기"></select>

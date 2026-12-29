@@ -96,6 +96,7 @@
 
     var y = view.y, m = view.m;
     els.title.textContent = y + '년 ' + (m + 1) + '월';
+    if (els.en) els.en.textContent = (UI.MONTHS_EN[m] || '') + ' ' + y;
 
     var books = Store.getBooks();
     var spans = [];
@@ -117,7 +118,7 @@
     var totalDays = 0;
     monthSegs.forEach(function (s) { totalDays += diffDays(s.cs, s.ce) + 1; });
     if (monthSegs.length) {
-      els.summary.innerHTML = '<span class="cal-summary-pill">' + UI.icon('calendar', 14) + '<span>' + monthSegs.length + '권 · ' + totalDays + '일 독서</span></span>';
+      els.summary.innerHTML = '<span class="cal-summary-text">' + UI.icon('calendar', 13) + '<span><b>' + monthSegs.length + '권</b> · <b>' + totalDays + '일</b> 독서</span></span>';
     } else {
       var extra = '';
       if (spans.length) {
@@ -130,9 +131,9 @@
           var dist = Math.abs(idx - curIdx);
           if (dist < bestDist) { bestDist = dist; best = { y: p[0], m: p[1] - 1 }; }
         });
-        if (best) extra = '<button type="button" class="btn btn-sm btn-ghost" id="jumpMonthBtn">' + best.y + '년 ' + (best.m + 1) + '월 보기 →</button>';
+        if (best) extra = '<button type="button" class="btn btn-sm btn-ghost" id="jumpMonthBtn">' + best.y + '년 ' + (best.m + 1) + '월 보기 ' + UI.icon('chevronRight', 12) + '</button>';
       }
-      els.summary.innerHTML = '<span class="cal-summary-pill">이 달의 독서 기록이 없어요</span>' + extra;
+      els.summary.innerHTML = '<span class="cal-summary-text">이 달의 독서 기록이 없습니다</span>' + extra;
       var jump = document.getElementById('jumpMonthBtn');
       if (jump && best) jump.addEventListener('click', function () { view = { y: best.y, m: best.m }; render(); });
     }
@@ -190,7 +191,7 @@
         s.lane = lane;
       });
       var laneCount = lanesEnd.length;
-      var weekH = Math.max(62, 38 + laneCount * 24);
+      var weekH = Math.max(66, 40 + laneCount * 26);
 
       var tapes = segs.map(function (s) {
         var b = s.book;
@@ -198,7 +199,7 @@
         var ink = C.inkFor(c);
         var leftPct = (s.sc / 7) * 100;
         var widthPct = ((s.ec - s.sc + 1) / 7) * 100;
-        var top = 30 + s.lane * 24;
+        var top = 32 + s.lane * 26;
         var aria = b.title + ', ' + UI.fmtDate(s.fullStart, 'md') + '부터 ' + UI.fmtDate(s.fullEnd, 'md') + '까지';
         return '<button type="button" class="tape' + (s.ec === s.sc ? ' tape--short' : '') + '" data-book-id="' + esc(b.id) + '" ' +
           'style="left:calc(' + leftPct + '% + 3px);width:calc(' + widthPct + '% - 6px);top:' + top + 'px;--c:' + c + ';--c-ink:' + ink + '" ' +
@@ -221,6 +222,7 @@
 
   function init() {
     els.title = document.getElementById('calTitle');
+    els.en = document.getElementById('calEn');
     els.summary = document.getElementById('calSummary');
     els.weeks = document.getElementById('calWeeks');
     els.legend = document.getElementById('calLegend');

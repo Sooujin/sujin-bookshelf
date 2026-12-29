@@ -1,6 +1,7 @@
 /*!
  * 수진님의 인생책장 — common.js
  * 테마(글꼴·다크모드), 설정 팝오버, 모달, 토스트, 색 계산, 표지/별점 HTML, 캔버스 도우미
+ * 에디토리얼 매거진 톤: 모노라인 1.4px SVG 아이콘 · 세리프/산스 대비
  */
 (function () {
   'use strict';
@@ -32,10 +33,10 @@
    * ============================================================ */
   var Color = {
     norm: function (hex) {
-      if (typeof hex !== 'string') return '#8a6b52';
+      if (typeof hex !== 'string') return '#3a3835';
       var h = hex.trim();
       if (/^#[0-9a-f]{3}$/i.test(h)) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
-      return /^#[0-9a-f]{6}$/i.test(h) ? h.toLowerCase() : '#8a6b52';
+      return /^#[0-9a-f]{6}$/i.test(h) ? h.toLowerCase() : '#3a3835';
     },
     hexToRgb: function (hex) {
       var h = Color.norm(hex);
@@ -60,19 +61,15 @@
       });
       return 0.2126 * arr[0] + 0.7152 * arr[1] + 0.0722 * arr[2];
     },
-    /* 배경색 위에 올릴 글자색: 어두운 책은 크림색, 밝은 책은 에스프레소 */
+    /* 배경색 위에 올릴 글자색: 어두운 책은 오프화이트, 밝은 책은 잉크 */
     inkFor: function (hex) {
-      return Color.luminance(hex) > 0.215 ? '#281f19' : '#fff9f2';
-    },
-    /* 포스트잇/카드용 파스텔 톤 */
-    pastel: function (hex, strength, base) {
-      return Color.mix(base || '#fff8e3', hex, strength);
+      return Color.luminance(hex) > 0.215 ? '#161616' : '#F2EFE8';
     }
   };
   UI.Color = Color;
 
   /* ============================================================
-   * 3. 아이콘 (자체 제작 SVG 세트)
+   * 3. 아이콘 (1.4px 모노라인 SVG 세트 · Lucide/Feather 스타일)
    * ============================================================ */
   var ICONS = {
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03z"/>',
@@ -87,30 +84,33 @@
     chevronDown: '<path d="M6 9l6 6 6-6"/>',
     book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
     quote: '<path d="M10 11H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4-4 5"/><path d="M20 11h-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6c0 2.5-1.5 4-4 5"/>',
-    calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="1"/><path d="M16 2v4M8 2v4M3 10h18"/>',
     award: '<circle cx="12" cy="8" r="6"/><path d="M8.2 13.3 7 22l5-3 5 3-1.2-8.7"/>',
-    panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>',
+    panel: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M9 4v16M15 4v16"/>',
     shelf: '<path d="M4 4h4v13H4zM10 7h4v10h-4zM16 5h4v12h-4z"/><path d="M2 20h20"/>',
-    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="1"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
     download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
     external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M10 6H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/>',
-    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
-    dots: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="1"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+    dots: '<circle cx="5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.3" fill="currentColor" stroke="none"/>',
     shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
-    monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    monitor: '<rect x="2" y="3" width="20" height="14" rx="1"/><path d="M8 21h8M12 17v4"/>',
     bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+    bookmarkFill: '<path d="M6 3h12v18l-6-4-6 4z" fill="currentColor" stroke="none"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     refresh: '<path d="M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5"/>',
     star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
-    pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>'
+    pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+    layers: '<path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>'
   };
 
   UI.icon = function (name, size) {
     size = size || 18;
-    return '<svg class="ic" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+    return '<svg class="ic" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
   };
 
   function hydrateIcons(root) {
@@ -121,6 +121,17 @@
     });
   }
   UI.hydrateIcons = hydrateIcons;
+
+  /* 모노라인 별 5개 (별점 표시·입력 공용) */
+  var STAR_D = 'M12 3.4l2.6 5.5 5.9.8-4.3 4.2 1 5.9L12 17l-5.2 2.8 1-5.9-4.3-4.2 5.9-.8z';
+  function starRowSVG() {
+    var s = '';
+    for (var i = 0; i < 5; i++) {
+      s += '<svg class="st" viewBox="0 0 24 24" aria-hidden="true"><path d="' + STAR_D + '"/></svg>';
+    }
+    return '<span class="stars-row">' + s + '</span>';
+  }
+  UI.starRowSVG = starRowSVG;
 
   /* ============================================================
    * 4. 글꼴 테마 · 다크 모드
@@ -140,7 +151,7 @@
     var resolved = resolveMode(m);
     document.documentElement.dataset.theme = resolved;
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#1d1815' : '#faf7f2');
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0F0F0E' : '#FFFFFF');
   }
   function setFont(f) {
     f = (f === 'gothic') ? 'gothic' : 'serif';
@@ -191,6 +202,7 @@
     if (style === 'md') return (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
     if (style === 'full') return d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.';
     if (style === 'dot') return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate());
+    if (style === 'iso') return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate());
     return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
   }
   function daysBetween(startISO, endISO) {
@@ -199,21 +211,23 @@
     return Math.round((b - a) / 86400000) + 1;
   }
   var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  var MONTHS_EN = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
   UI.toISO = toISO;
   UI.parseISO = parseISO;
   UI.fmtDate = fmtDate;
   UI.daysBetween = daysBetween;
   UI.WEEKDAYS = WEEKDAYS;
+  UI.MONTHS_EN = MONTHS_EN;
 
-  /* 별점 HTML (0~5, 0.5 단위) */
+  /* 별점 HTML (0~5, 0.5 단위) — 모노라인 SVG 별 */
   function starsHTML(rating, opts) {
     opts = opts || {};
     var r = Math.max(0, Math.min(5, Number(rating) || 0));
     var pct = (r / 5) * 100;
     var label = r > 0 ? ('별점 ' + r + '점 (5점 만점)') : '별점 없음';
     return '<span class="stars' + (opts.small ? ' stars--sm' : '') + '" role="img" aria-label="' + label + '" title="' + label + '">' +
-      '<span class="stars-base" aria-hidden="true">★★★★★</span>' +
-      '<span class="stars-fill" style="width:' + pct + '%" aria-hidden="true">★★★★★</span>' +
+      '<span class="stars-base" aria-hidden="true">' + starRowSVG() + '</span>' +
+      '<span class="stars-fill" style="width:' + pct + '%" aria-hidden="true">' + starRowSVG() + '</span>' +
       '</span>';
   }
   UI.starsHTML = starsHTML;
@@ -235,6 +249,50 @@
       '</span>' + img + '</span>';
   }
   UI.coverHTML = coverHTML;
+
+  /* 책등 세로 제목 레이아웃: 글자를 한 자씩 세워 칸(열)에 나누고, 제목 길이에 맞게 글자 크기를 조절
+     → { fs, padTop, padBottom, cols: ['채식', '주의자'], perCol }  (cols[0]이 오른쪽 첫 칸) */
+  UI.spineLayout = function (title, w, h, opts) {
+    opts = opts || {};
+    var padTop = opts.padTop === undefined ? 16 : opts.padTop;
+    var padBottom = opts.padBottom === undefined ? 14 : opts.padBottom;
+    var maxFs = opts.max || 12.5;
+    var minFs = opts.min || 8.5;
+    var chars = Array.from(String(title || '').replace(/\s+/g, ''));
+    if (!chars.length) chars = [' '];
+    var n = chars.length;
+    var innerH = Math.max(24, h - padTop - padBottom);
+    var innerW = Math.max(14, w - 9);
+    var chosen = null;
+    for (var fs = maxFs; fs >= minFs - 0.001; fs -= 0.5) {
+      var step = fs * 1.06;
+      var perCol = Math.max(1, Math.floor(innerH / step));
+      var allowed = Math.max(1, Math.floor(innerW / (fs * 1.22)));
+      if (Math.ceil(n / perCol) <= allowed) { chosen = { fs: fs, perCol: perCol }; break; }
+    }
+    if (!chosen) {
+      var f2 = minFs;
+      chosen = { fs: f2, perCol: Math.max(1, Math.floor(innerH / (f2 * 1.06))) };
+    }
+    var allowedCols = Math.max(1, Math.floor(innerW / (chosen.fs * 1.22)));
+    var cap = allowedCols * chosen.perCol;
+    if (n > cap) { chars = chars.slice(0, Math.max(1, cap - 1)).concat(['…']); n = chars.length; }
+    var cols = [];
+    for (var i = 0; i < n; i += chosen.perCol) cols.push(chars.slice(i, i + chosen.perCol).join(''));
+    return { fs: chosen.fs, padTop: padTop, padBottom: padBottom, cols: cols, perCol: chosen.perCol };
+  };
+
+  /* 책등 제목 HTML: 세로 칸으로 나눠 한 글자씩 세워 뭉개지거나 잘리지 않게 */
+  UI.spineTitleHTML = function (lay, cls) {
+    var p = cls || 'spine';
+    return '<span class="' + p + '-title" style="--fs:' + lay.fs + 'px;--pt:' + lay.padTop + 'px;--pb:' + lay.padBottom + 'px">' +
+      lay.cols.map(function (col) {
+        return '<span class="' + p + '-col">' + Array.from(col).map(function (ch) {
+          return '<span class="' + p + '-ch">' + escapeHtml(ch) + '</span>';
+        }).join('') + '</span>';
+      }).join('') +
+    '</span>';
+  };
 
   /* ============================================================
    * 6. 토스트
@@ -296,7 +354,7 @@
       closeBtn.type = 'button';
       closeBtn.className = 'icon-btn icon-btn--plain';
       closeBtn.setAttribute('aria-label', '닫기');
-      closeBtn.innerHTML = UI.icon('close', 18);
+      closeBtn.innerHTML = UI.icon('close', 17);
       closeBtn.addEventListener('click', function () { handle.close('dismiss'); });
       head.appendChild(closeBtn);
     }
@@ -464,14 +522,14 @@
         '<span class="seg-sample seg-sample--' + v + '">' + sample + '</span>' + label + '</button>';
     }
     function modeBtn(v, label, ic) {
-      return '<button type="button" class="seg-btn seg-btn--icon' + (mode === v ? ' is-active' : '') + '" data-mode-opt="' + v + '" aria-pressed="' + (mode === v) + '">' + UI.icon(ic, 15) + '<span>' + label + '</span></button>';
+      return '<button type="button" class="seg-btn' + (mode === v ? ' is-active' : '') + '" data-mode-opt="' + v + '" aria-pressed="' + (mode === v) + '">' + UI.icon(ic, 13) + '<span>' + label + '</span></button>';
     }
     return '<div class="settings">' +
-      '<div class="set-group"><div class="set-label">글꼴 테마</div>' +
-      '<div class="seg seg--font" role="group" aria-label="글꼴 테마">' + fontBtn('gothic', '심플 고딕', '가') + fontBtn('serif', '감성 세리프', '가') + '</div></div>' +
-      '<div class="set-group"><div class="set-label">화면 모드</div>' +
+      '<div class="set-group"><div class="set-label">Typeface · 글꼴</div>' +
+      '<div class="seg seg--font" role="group" aria-label="글꼴 테마">' + fontBtn('gothic', '고딕', '가') + fontBtn('serif', '세리프', '가') + '</div></div>' +
+      '<div class="set-group"><div class="set-label">Appearance · 화면</div>' +
       '<div class="seg seg--mode" role="group" aria-label="화면 모드">' + modeBtn('light', '라이트', 'sun') + modeBtn('dark', '다크', 'moon') + modeBtn('auto', '자동', 'monitor') + '</div></div>' +
-      '<div class="set-foot"><button type="button" class="link-btn" data-reset-demo>' + UI.icon('refresh', 14) + ' 샘플 데이터로 되돌리기</button></div>' +
+      '<div class="set-foot"><button type="button" class="link-btn" data-reset-demo>' + UI.icon('refresh', 13) + ' 샘플 데이터로 되돌리기</button></div>' +
       '</div>';
   }
 
@@ -560,7 +618,7 @@
       save.className = 'btn btn-primary';
       save.href = url;
       save.download = filename;
-      save.innerHTML = UI.icon('download', 16) + '<span>PNG 저장</span>';
+      save.innerHTML = UI.icon('download', 14) + '<span>PNG 저장</span>';
       save.addEventListener('click', function () { setTimeout(function () { UI.toast('이미지를 저장했어요 · ' + filename); }, 60); });
       var close = document.createElement('button');
       close.type = 'button'; close.className = 'btn'; close.textContent = '닫기';
@@ -583,9 +641,10 @@
     var serif = getFont() === 'serif';
     if (serif) {
       if (kind === 'display') return weight + ' ' + size + 'px "Hahmlet", "Gowun Batang", "Noto Serif CJK KR", "Noto Serif KR", Georgia, serif';
+      if (kind === 'ui' || kind === 'sans') return weight + ' ' + size + 'px "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", sans-serif';
       return weight + ' ' + size + 'px "Gowun Batang", "Noto Serif CJK KR", "Noto Serif KR", Georgia, serif';
     }
-    return weight + ' ' + size + 'px "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif';
+    return weight + ' ' + size + 'px "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   };
 
   UI.canvasFontsReady = function () {
@@ -593,10 +652,13 @@
       if (document.fonts && document.fonts.load) {
         return Promise.all([
           document.fonts.load('400 20px "Noto Sans KR"'),
-          document.fonts.load('700 20px "Noto Sans KR"'),
+          document.fonts.load('500 20px "Noto Sans KR"'),
+          document.fonts.load('600 20px "Noto Sans KR"'),
           document.fonts.load('400 20px "Gowun Batang"'),
           document.fonts.load('700 20px "Gowun Batang"'),
+          document.fonts.load('400 20px "Hahmlet"'),
           document.fonts.load('600 20px "Hahmlet"'),
+          document.fonts.load('700 20px "Hahmlet"'),
           document.fonts.ready
         ]).catch(function () {}).then(function () {});
       }
@@ -674,81 +736,79 @@
     });
   };
 
-  /* 캔버스용 표지 그리기 (표지 이미지가 있으면 그려 주고, 없으면 제목 표지) */
+  /* 캔버스용 표지 그리기 (에디토리얼 타이포 표지: 평면 색면 + 1px 프레임 + 세리프 제목) */
   UI.drawCoverCanvas = function (ctx, book, x, y, w, h, img) {
     var c = Color.norm(book && book.color);
     var ink = Color.inkFor(c);
-    var r = Math.max(2, w * 0.035);
     ctx.save();
-    // 그림자
-    ctx.shadowColor = 'rgba(45,28,14,0.28)';
-    ctx.shadowBlur = h * 0.06;
-    ctx.shadowOffsetY = h * 0.025;
     ctx.fillStyle = c;
-    UI.roundRectPath(ctx, x, y, w, h, r);
-    ctx.fill();
+    ctx.fillRect(x, y, w, h);
     ctx.restore();
 
     ctx.save();
-    UI.roundRectPath(ctx, x, y, w, h, r);
-    ctx.clip();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
     if (img) {
-      // 이미지 채워 넣기(cover)
       var ar = img.width / img.height, boxAr = w / h, sw, sh, sx, sy;
       if (ar > boxAr) { sh = img.height; sw = sh * boxAr; sx = (img.width - sw) / 2; sy = 0; }
       else { sw = img.width; sh = sw / boxAr; sx = 0; sy = (img.height - sh) / 2; }
       try { ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h); } catch (e) {}
     } else {
-      // 책등 쪽(왼쪽) 명암
-      var g = ctx.createLinearGradient(x, 0, x + w * 0.26, 0);
-      g.addColorStop(0, 'rgba(0,0,0,0.26)');
-      g.addColorStop(0.45, 'rgba(255,255,255,0.10)');
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, w * 0.26, h);
-      // 안쪽 프레임
-      ctx.strokeStyle = Color.rgba(ink, 0.26);
-      ctx.lineWidth = Math.max(1, w * 0.012);
-      var fx = x + w * 0.15, fy = y + h * 0.07, fw = w * 0.76, fh = h * 0.86;
-      UI.roundRectPath(ctx, fx, fy, fw, fh, Math.max(1, r * 0.6));
-      ctx.stroke();
+      // 책등 쪽(왼쪽) 헤어라인 힌지
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.fillRect(x, y, Math.max(1, w * 0.035), h);
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.fillRect(x + Math.max(1, w * 0.035), y, Math.max(1, w * 0.012), h);
+      // 안쪽 1px 프레임
+      ctx.strokeStyle = Color.rgba(ink, 0.34);
+      ctx.lineWidth = Math.max(1, w * 0.009);
+      ctx.strokeRect(x + w * 0.13, y + h * 0.085, w * 0.76, h * 0.83);
       // 제목
-      var padL = x + w * 0.21, padR = x + w * 0.12;
-      var maxW = w - (padL - x) - (w * 0.11);
-      var fs = Math.max(7, Math.min(w * 0.155, h * 0.095));
+      var padL = x + w * 0.21;
+      var maxW = w * 0.65;
+      var fs = Math.max(7, Math.min(w * 0.14, h * 0.088));
       ctx.fillStyle = ink;
       ctx.textBaseline = 'top';
-      ctx.font = UI.canvasFont('display', 700, fs);
-      var lines = UI.wrapLines(ctx, book.title, maxW, 4);
-      var ly = y + h * 0.16;
+      ctx.textAlign = 'left';
+      ctx.font = UI.canvasFont('display', 600, fs);
+      var lines = UI.wrapLines(ctx, book.title, maxW, 5);
+      var ly = y + h * 0.155;
       lines.forEach(function (line) {
         ctx.fillText(line, padL, ly);
-        ly += fs * 1.28;
+        ly += fs * 1.32;
       });
       // 작가
       if (book.author) {
-        ctx.fillStyle = Color.rgba(ink, 0.82);
-        ctx.font = UI.canvasFont('sans', 500, Math.max(6, fs * 0.58));
-        ctx.fillText(UI.ellipsize(ctx, book.author, maxW), padL, y + h * 0.86 - Math.max(6, fs * 0.58) * 1.3);
+        ctx.fillStyle = Color.rgba(ink, 0.8);
+        ctx.font = UI.canvasFont('ui', 400, Math.max(6, fs * 0.48));
+        ctx.fillText(UI.ellipsize(ctx, book.author, maxW), padL, y + h * 0.86 - Math.max(6, fs * 0.48) * 1.2);
       }
     }
     ctx.restore();
   };
 
-  /* 4:5 이미지 공통 배경/프레임 */
+  /* 4:5 이미지 공통 배경: 퓨어 화이트 */
   UI.drawPaperBackground = function (ctx, W, H) {
-    ctx.fillStyle = '#FAF7F2';
-    ctx.fillRect(0, 0, W, H);
-    // 은은한 따뜻한 빛
-    var g = ctx.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, H * 0.9);
-    g.addColorStop(0, 'rgba(216,166,87,0.14)');
-    g.addColorStop(1, 'rgba(216,166,87,0)');
-    ctx.fillStyle = g;
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
   };
 
+  /* 캔버스에 5각 별 그리기 (별점용) */
+  UI.drawStarShape = function (ctx, cx, cy, r, inner, filled, color) {
+    ctx.save();
+    ctx.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var ang = -Math.PI / 2 + i * Math.PI / 5;
+      var rr = (i % 2 === 0) ? r : r * (inner || 0.45);
+      var px = cx + Math.cos(ang) * rr, py = cy + Math.sin(ang) * rr;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    if (filled) { ctx.fillStyle = color || '#A9843C'; ctx.fill(); }
+    else { ctx.strokeStyle = color || '#C9C9C3'; ctx.lineWidth = 1.2; ctx.stroke(); }
+    ctx.restore();
+  };
+
   UI.downloadCanvas = function (canvas, filename) {
-    // 직접 저장(미리보기 없이)하고 싶을 때 쓰는 보조 함수
     try {
       var a = document.createElement('a');
       a.download = filename;

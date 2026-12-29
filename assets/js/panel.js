@@ -11,9 +11,9 @@
   var esc = UI.escape;
 
   var COLUMNS = [
-    { key: 'planned',  label: '예정',    color: '#D9A05B', icon: 'bookmark', empty: '읽고 싶은 책을 담아 두는 칸이에요' },
-    { key: 'reading',  label: '읽는 중', color: '#5C9BB0', icon: 'book',     empty: '지금 읽고 있는 책이 여기에 와요' },
-    { key: 'finished', label: '완독',    color: '#79A26F', icon: 'check',    empty: '완독한 책이 차곡차곡 쌓여요' }
+    { key: 'planned',  label: '예정',    en: 'Planned',  color: '#9A9A96', icon: 'bookmark', empty: '읽고 싶은 책을 담아 두는 칸' },
+    { key: 'reading',  label: '읽는 중', en: 'Reading',  color: '#B48A3E', icon: 'book',     empty: '지금 읽고 있는 책이 여기에 옵니다' },
+    { key: 'finished', label: '완독',    en: 'Finished', color: '#2D4036', icon: 'check',    empty: '완독한 책이 차곡차곡 쌓입니다' }
   ];
 
   var els = {};
@@ -44,7 +44,7 @@
         '<p class="today-quote-empty">아직 저장한 구절이 없어요. 아래에 마음에 든 한 문장을 남겨 보세요.</p>';
       return;
     }
-    var b = Store.getBook(q.bookId) || { title: '알 수 없는 책', author: '', color: '#E8835F' };
+    var b = Store.getBook(q.bookId) || { title: '알 수 없는 책', author: '', color: '#3A3835' };
     var c = UI.Color.norm(b.color);
     els.todayQuote.style.setProperty('--qc', c);
     els.todayQuote.innerHTML =
@@ -86,7 +86,7 @@
 
   function cardHTML(b) {
     var favBtn = b.status === 'finished'
-      ? '<button type="button" class="kcard-btn' + (b.favorite ? ' is-fav' : '') + '" data-act="fav" aria-pressed="' + (!!b.favorite) + '" aria-label="' + (b.favorite ? '인생작 해제' : '인생작으로 표시') + '" title="인생작">' + UI.icon(b.favorite ? 'heartFill' : 'heart', 14) + '</button>'
+      ? '<button type="button" class="kcard-btn' + (b.favorite ? ' is-fav' : '') + '" data-act="fav" aria-pressed="' + (!!b.favorite) + '" aria-label="' + (b.favorite ? '인생작 해제' : '인생작으로 표시') + '" title="인생작">' + UI.icon(b.favorite ? 'bookmarkFill' : 'bookmark', 13) + '</button>'
       : '';
     return '<article class="kcard" draggable="true" data-id="' + esc(b.id) + '" tabindex="0" role="button" aria-label="' + esc(b.title) + ' — 눌러서 정보 수정">' +
       '<div class="kcard-main">' +
@@ -98,7 +98,7 @@
         '</div>' +
       '</div>' +
       '<div class="kcard-btns">' + favBtn +
-        '<button type="button" class="kcard-btn" data-act="menu" aria-label="카드 메뉴" title="더보기">' + UI.icon('dots', 15) + '</button>' +
+        '<button type="button" class="kcard-btn" data-act="menu" aria-label="카드 메뉴" title="더보기">' + UI.icon('dots', 14) + '</button>' +
       '</div>' +
     '</article>';
   }
@@ -118,11 +118,11 @@
       '<div class="menu-label">상태 옮기기</div>' +
       COLUMNS.map(function (c) {
         var cur = b.status === c.key;
-        return '<button type="button" class="menu-item' + (cur ? ' is-current' : '') + '" data-move="' + c.key + '">' + UI.icon(cur ? 'check' : c.icon, 14) + '<span>' + c.label + '</span></button>';
+        return '<button type="button" class="menu-item' + (cur ? ' is-current' : '') + '" data-move="' + c.key + '">' + UI.icon(cur ? 'check' : c.icon, 13) + '<span>' + c.label + '</span></button>';
       }).join('') +
       '<div class="menu-sep"></div>' +
-      '<button type="button" class="menu-item" data-edit>' + UI.icon('edit', 14) + '<span>정보 수정</span></button>' +
-      '<button type="button" class="menu-item is-danger" data-delete>' + UI.icon('trash', 14) + '<span>삭제</span></button>' +
+      '<button type="button" class="menu-item" data-edit>' + UI.icon('edit', 13) + '<span>정보 수정</span></button>' +
+      '<button type="button" class="menu-item is-danger" data-delete>' + UI.icon('trash', 13) + '<span>삭제</span></button>' +
     '</div>';
     UI.showPopover(btn, html, {
       className: 'card-menu-pop',
@@ -169,7 +169,7 @@
           e.stopPropagation();
           var res = Store.toggleFavorite(id);
           if (!res.ok) {
-            if (res.reason === 'limit') UI.toast('인생작은 연도별 2권까지예요. 먼저 다른 책의 하트를 해제해 주세요.');
+            if (res.reason === 'limit') UI.toast('인생작은 연도별 2권까지예요. 먼저 다른 책의 인생작 표시를 해제해 주세요.');
             else UI.toast('완독한 책만 인생작으로 고를 수 있어요.');
           } else {
             UI.toast(res.favorite ? '인생작으로 표시했어요.' : '인생작 표시를 해제했어요.');
@@ -238,7 +238,7 @@
         ? list.map(cardHTML).join('')
         : '<div class="kempty">' + c.empty + '</div>';
       return '<section class="kcol" data-status="' + c.key + '" style="--kc:' + c.color + '" aria-label="' + c.label + ' 칸">' +
-        '<div class="kcol-head"><span class="kdot" aria-hidden="true"></span><h2 class="kcol-title">' + c.label + '</h2><span class="kcount">' + list.length + '</span></div>' +
+        '<div class="kcol-head"><span class="kcol-en">' + c.en + '</span><h2 class="kcol-title">' + c.label + '</h2><span class="kcount">' + list.length + '</span></div>' +
         '<div class="klist">' + body + '</div>' +
       '</section>';
     }).join('');
@@ -289,7 +289,7 @@
       return;
     }
     var palette = UI.BOOK_PALETTE || [];
-    var color = palette.length ? palette[Math.floor(Math.random() * palette.length)].hex : '#F2B77C';
+    var color = palette.length ? palette[Math.floor(Math.random() * palette.length)].hex : '#3A3835';
     var b = Store.addBook({ title: title, status: 'planned', color: color });
     els.quickTitle.value = '';
     UI.toast('「' + b.title + '」을(를) 예정 칸에 추가했어요.');

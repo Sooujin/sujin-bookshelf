@@ -1,6 +1,6 @@
 /*!
  * 수진님의 인생책장 — quote.js (단독 인용 위젯)
- * - 심플 디자인 ↔ 포스트잇 디자인(책 메인 컬러 자동 매칭) 즉시 전환
+ * - 매거진 인용 카드 ↔ 미니멀 메모 카드(책 메인 컬러 자동 매칭) 즉시 전환
  * - 카드 클릭 → 랜덤 구절, 책 제목·작가·페이지 표시
  */
 (function () {
@@ -30,28 +30,27 @@
     return q;
   }
 
-  function cardHTML(q, qDesign) {
-    var b = Store.getBook(q.bookId) || { title: '알 수 없는 책', author: '', color: '#E8835F' };
+  function cardHTML(q, qDesign, pos) {
+    var b = Store.getBook(q.bookId) || { title: '알 수 없는 책', author: '', color: '#3A3835' };
     var c = UI.Color.norm(b.color);
-    var deep = UI.Color.mix(c, '#3A2E26', 0.35);
-    var note = UI.Color.pastel(c, UI.Color.luminance(c) > 0.5 ? 0.46 : 0.38, '#FFF7DE');
+    var deep = UI.Color.mix(c, '#111111', 0.22);
+    var no = String(pos.n).padStart(2, '0') + ' / ' + String(pos.total).padStart(2, '0');
     var foot =
       '<span class="qdot" aria-hidden="true"></span>' +
       '<span class="qbook">' + esc(b.title) + '</span>' +
       (b.author ? '<span class="qsep" aria-hidden="true">·</span><span class="qauthor">' + esc(b.author) + '</span>' : '') +
-      (q.page ? '<span class="qpage">p.' + q.page + '</span>' : '');
+      (q.page ? '<span class="qpage">p. ' + q.page + '</span>' : '');
     var label = '다른 문장 보기. 지금 문장: ' + q.text.slice(0, 50);
+
     if (qDesign === 'sticky') {
-      return '<button type="button" class="qcard qcard--sticky" id="quoteCard" style="--qc:' + c + ';--qc-deep:' + deep + ';--note:' + note + '" aria-label="' + esc(label) + '">' +
-        '<span class="sticky-tape" aria-hidden="true"></span>' +
-        '<span class="sticky-pin" aria-hidden="true">' + UI.icon('heartFill', 13) + '</span>' +
-        '<span class="sticky-fold" aria-hidden="true"></span>' +
-        '<span class="qcard-mark" aria-hidden="true">“</span>' +
+      return '<button type="button" class="qcard qcard--sticky" id="quoteCard" style="--qc:' + c + ';--qc-deep:' + deep + '" aria-label="' + esc(label) + '">' +
+        '<span class="qcard-kicker"><span class="qcard-swatch" aria-hidden="true"></span><span>Memo · 구절 메모</span><span class="qcard-no">' + no + '</span></span>' +
         '<span class="qcard-text">' + esc(q.text) + '</span>' +
         '<span class="qcard-foot">' + foot + '</span>' +
       '</button>';
     }
-    return '<button type="button" class="qcard qcard--simple" id="quoteCard" style="--qc:' + c + '" aria-label="' + esc(label) + '">' +
+    return '<button type="button" class="qcard qcard--simple" id="quoteCard" style="--qc:' + c + ';--qc-deep:' + deep + '" aria-label="' + esc(label) + '">' +
+      '<span class="qcard-kicker"><span>Quotation · 인용</span><span class="qcard-no">' + no + '</span></span>' +
       '<span class="qcard-mark" aria-hidden="true">“</span>' +
       '<span class="qcard-text">' + esc(q.text) + '</span>' +
       '<span class="qcard-foot">' + foot + '</span>' +
@@ -60,10 +59,10 @@
 
   function emptyHTML() {
     return '<div class="quote-empty">' +
-      '<div class="quote-empty-ic">' + UI.icon('quote', 24) + '</div>' +
+      '<div class="quote-empty-ic">' + UI.icon('quote', 22) + '</div>' +
       '<div class="quote-empty-title">첫 문장을 남겨 볼까요?</div>' +
-      '<div class="quote-empty-desc">읽다가 마음에 닿은 문장을 저장하면, 여기서 한 줄씩 랜덤으로 다시 만날 수 있어요.</div>' +
-      '<button type="button" class="btn btn-primary btn-sm" id="quoteEmptyAdd">' + UI.icon('plus', 15) + '<span>구절 추가하기</span></button>' +
+      '<div class="quote-empty-desc">읽다가 마음에 닿은 문장을 저장하면, 여기서 한 줄씩 랜덤으로 다시 만날 수 있습니다.</div>' +
+      '<button type="button" class="btn btn-primary btn-sm" id="quoteEmptyAdd">' + UI.icon('plus', 13) + '<span>구절 추가하기</span></button>' +
     '</div>';
   }
 
@@ -99,17 +98,18 @@
     }
     var qs = Store.getQuotes();
     var idx = qs.findIndex(function (x) { return x.id === q.id; });
-    hint.innerHTML = '<span>카드를 누르면 새로운 문장이 나와요</span><span class="dot">·</span><b>' + (idx + 1) + ' / ' + qs.length + '</b>';
+    hint.innerHTML = '<span>카드를 누르면 새로운 문장이 나옵니다</span><span class="dot">·</span><b>' + (idx + 1) + ' / ' + qs.length + '</b>';
 
+    var pos = { n: idx + 1, total: qs.length };
     var old = slot.querySelector('.qcard');
     if (animate && old) {
       old.classList.add('is-swapping');
       setTimeout(function () {
-        slot.innerHTML = cardHTML(q, design);
+        slot.innerHTML = cardHTML(q, design, pos);
         bindCard();
       }, 170);
     } else {
-      slot.innerHTML = cardHTML(q, design);
+      slot.innerHTML = cardHTML(q, design, pos);
       bindCard();
     }
   }
